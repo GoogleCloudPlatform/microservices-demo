@@ -16,30 +16,30 @@
 
 'use strict';
 
-const logger = require('./logger')
+const logger = require('./logger');
 
 if (process.env.DISABLE_PROFILER) {
-  logger.info("Profiler disabled.")
+  logger.info('Profiler disabled.');
 } else {
-  logger.info("Profiler enabled.")
+  logger.info('Profiler enabled.');
   require('@google-cloud/profiler').start({
     serviceContext: {
       service: 'paymentservice',
-      version: '1.0.0'
-    }
+      version: '1.0.0',
+    },
   });
 }
 
 
-if (process.env.ENABLE_TRACING == "1") {
-  logger.info("Tracing enabled.")
+if (process.env.ENABLE_TRACING == '1') {
+  logger.info('Tracing enabled.');
 
-  const { resourceFromAttributes } = require('@opentelemetry/resources');
+  const {resourceFromAttributes} = require('@opentelemetry/resources');
 
-  const { ATTR_SERVICE_NAME }= require('@opentelemetry/semantic-conventions');
+  const {ATTR_SERVICE_NAME}= require('@opentelemetry/semantic-conventions');
 
-  const { GrpcInstrumentation } = require('@opentelemetry/instrumentation-grpc');
-  const { registerInstrumentations } = require('@opentelemetry/instrumentation');
+  const {GrpcInstrumentation} = require('@opentelemetry/instrumentation-grpc');
+  const {registerInstrumentations} = require('@opentelemetry/instrumentation');
   const opentelemetry = require('@opentelemetry/sdk-node');
 
   const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-grpc');
@@ -55,12 +55,12 @@ if (process.env.ENABLE_TRACING == "1") {
   });
 
   registerInstrumentations({
-    instrumentations: [new GrpcInstrumentation()]
+    instrumentations: [new GrpcInstrumentation()],
   });
 
-  sdk.start()
+  sdk.start();
 } else {
-  logger.info("Tracing disabled.")
+  logger.info('Tracing disabled.');
 }
 
 
