@@ -19,7 +19,7 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:25.0.5.1_2-jdk-noble@sha256:e1a6a
 
 WORKDIR /app
 
-COPY ["build.gradle", "gradlew", "./"]
+COPY ["build.gradle", "settings.gradle", "gradlew", "./"]
 COPY gradle gradle
 RUN chmod +x gradlew
 RUN ./gradlew downloadRepos
