@@ -1,0 +1,11 @@
+﻿REPOSITORY                       TAG           SIZE
+smartops/adservice               dev           382MB
+smartops/productcatalogservice   dev           42MB
+smartops/frontend                dev           44.2MB
+smartops/cartservice             dev           62.2MB
+smartops/checkoutservice         dev           31.9MB
+smartops/paymentservice          dev           280MB
+smartops/currencyservice         dev           292MB
+smartops/emailservice            dev           136MB
+smartops/recommendationservice   dev           132MB
+smartops/shippingservice         dev           31.1MB

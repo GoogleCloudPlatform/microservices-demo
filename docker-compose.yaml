@@ -1,0 +1,109 @@
+# SmartOps - J1 : conteneurisation (images construites depuis src/)
+# Lancer depuis racine:  docker compose up -d --build
+name: smartops
+
+services:
+  frontend:
+    build: ./src/frontend
+    image: smartops/frontend:dev
+    ports: ["8080:8080"]
+    environment:
+      PORT: "8080"
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      CURRENCY_SERVICE_ADDR: currencyservice:7000
+      CART_SERVICE_ADDR: cartservice:7070
+      RECOMMENDATION_SERVICE_ADDR: recommendationservice:8080
+      SHIPPING_SERVICE_ADDR: shippingservice:50051
+      CHECKOUT_SERVICE_ADDR: checkoutservice:5050
+      AD_SERVICE_ADDR: adservice:9555
+      # Variable obligatoire au demarrage, mais l'assistant est desactive (service non deploye)
+      SHOPPING_ASSISTANT_SERVICE_ADDR: shoppingassistantservice:80
+      ENABLE_ASSISTANT: "false"
+      ENABLE_PROFILER: "0"
+    depends_on: [productcatalogservice, currencyservice, cartservice, recommendationservice, shippingservice, checkoutservice, adservice]
+    mem_limit: 128m
+
+  productcatalogservice:
+    build: ./src/productcatalogservice
+    image: smartops/productcatalogservice:dev
+    environment: { PORT: "3550", DISABLE_PROFILER: "1" }
+    mem_limit: 128m
+
+  currencyservice:
+    build: ./src/currencyservice
+    image: smartops/currencyservice:dev
+    environment: { PORT: "7000", DISABLE_PROFILER: "1" }
+    mem_limit: 128m
+
+  cartservice:
+    build: ./src/cartservice/src   # le Dockerfile est dans src/cartservice/src
+    image: smartops/cartservice:dev
+    environment: { REDIS_ADDR: "redis-cart:6379" }
+    depends_on: [redis-cart]
+    mem_limit: 128m
+
+  redis-cart:
+    image: redis:alpine
+    mem_limit: 64m
+
+  recommendationservice:
+    build: ./src/recommendationservice
+    image: smartops/recommendationservice:dev
+    environment:
+      PORT: "8080"
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      DISABLE_PROFILER: "1"
+    mem_limit: 128m
+
+  shippingservice:
+    build: ./src/shippingservice
+    image: smartops/shippingservice:dev
+    environment:
+      PORT: "50051"
+      DISABLE_TRACING: "1"
+      DISABLE_PROFILER: "1"
+      DISABLE_STATS: "1"
+    mem_limit: 64m
+
+  paymentservice:
+    build: ./src/paymentservice
+    image: smartops/paymentservice:dev
+    environment: { PORT: "50051", DISABLE_PROFILER: "1" }
+    mem_limit: 128m
+
+  emailservice:
+    build: ./src/emailservice
+    image: smartops/emailservice:dev
+    environment: { PORT: "8080", DISABLE_PROFILER: "1" }
+    mem_limit: 128m
+
+  checkoutservice:
+    build: ./src/checkoutservice
+    image: smartops/checkoutservice:dev
+    environment:
+      PORT: "5050"
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      SHIPPING_SERVICE_ADDR: shippingservice:50051
+      PAYMENT_SERVICE_ADDR: paymentservice:50051
+      EMAIL_SERVICE_ADDR: emailservice:8080
+      CURRENCY_SERVICE_ADDR: currencyservice:7000
+      CART_SERVICE_ADDR: cartservice:7070
+    depends_on: [productcatalogservice, shippingservice, paymentservice, emailservice, currencyservice, cartservice]
+    mem_limit: 64m
+
+  adservice:
+    build: ./src/adservice
+    image: smartops/adservice:dev
+    environment: { PORT: "9555" }
+    mem_limit: 300m
+
+  # Generateur de trafic : demarre uniquement avec  --profile load  (mesures J3)
+  loadgenerator:
+    build: ./src/loadgenerator
+    image: smartops/loadgenerator:dev
+    profiles: ["load"]
+    environment:
+      FRONTEND_ADDR: frontend:8080
+      USERS: "5"
+    depends_on: [frontend]
+    mem_limit: 256m
