@@ -138,7 +138,7 @@ jobs:
 
       # 2) Scan de sécurité AVANT toute publication
       - name: Scan Trivy (HIGH et CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: ${{ env.IMAGE }}:${{ github.sha }}
           severity: HIGH,CRITICAL
