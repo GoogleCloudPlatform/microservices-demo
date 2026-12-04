@@ -1,4 +1,4 @@
-name: Build and Push Docker Images
+name: Build and Push Frontend Docker Image
 
 on:
   push:
@@ -6,22 +6,8 @@ on:
       - main
 
 jobs:
-  docker-build-push:
+  frontend:
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        service:
-          - frontend
-          - adservice
-          - cartservice
-          - checkoutservice
-          - currencyservice
-          - emailservice
-          - paymentservice
-          - productcatalogservice
-          - recommendationservice
-          - shippingservice
 
     steps:
       - name: Checkout Repository
@@ -33,9 +19,10 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Build and Push ${{ matrix.service }}
+      - name: Build and Push Frontend Image
         uses: docker/build-push-action@v5
         with:
-          context: ./src/${{ matrix.service }}
+          context: ./src/frontend
+          file: ./src/frontend/Dockerfile
           push: true
-          tags: ignitedashu/${{ matrix.service }}:v1
+          tags: ignitedashu/frontend:v1
