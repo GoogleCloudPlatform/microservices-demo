@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shippingservice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shippingservice
+  template:
+    metadata:
+      labels:
+        app: shippingservice
+    spec:
+      containers:
+      - name: server
+        image: smartops/shippingservice:dev
+        ports:
+        - containerPort: 50051
+        env:
+        - name: PORT
+          value: '50051'
+        - name: DISABLE_TRACING
+          value: '1'
+        - name: DISABLE_PROFILER
+          value: '1'
+        - name: DISABLE_STATS
+          value: '1'
+        readinessProbe:
+          grpc:
+            port: 50051
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shippingservice
+spec:
+  selector:
+    app: shippingservice
+  ports:
+  - port: 50051
+    targetPort: 50051
