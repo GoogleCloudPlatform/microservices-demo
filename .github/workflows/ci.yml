@@ -195,3 +195,20 @@ jobs:
       - name: Arrêter
         if: always()                       # même si le test échoue (post { always } de Jenkins)
         run: docker compose -f docker-compose.yaml down -v
+  kustomize:
+    name: Préparer les manifestes Kubernetes
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier l'overlay local
+        run: kubectl kustomize k8s/overlays/local > /dev/null
+      - name: Générer les manifestes CI
+        run: |
+          sed -i "s/newTag: devops/newTag: ${{ github.sha }}/" k8s/overlays/ci/kustomization.yaml
+          kubectl kustomize k8s/overlays/ci > rendered.yaml
+          grep "image:" rendered.yaml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manifests
+          path: rendered.yaml
