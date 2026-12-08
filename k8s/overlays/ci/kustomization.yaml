@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - { name: smartops/frontend, newName: ghcr.io/ibtissam-12/smartops/frontend, newTag: devops }
+  - { name: smartops/productcatalogservice, newName: ghcr.io/ibtissam-12/smartops/productcatalogservice, newTag: devops }
+  - { name: smartops/currencyservice, newName: ghcr.io/ibtissam-12/smartops/currencyservice, newTag: devops }
+  - { name: smartops/cartservice, newName: ghcr.io/ibtissam-12/smartops/cartservice, newTag: devops }
+  - { name: smartops/recommendationservice, newName: ghcr.io/ibtissam-12/smartops/recommendationservice, newTag: devops }
+  - { name: smartops/shippingservice, newName: ghcr.io/ibtissam-12/smartops/shippingservice, newTag: devops }
+  - { name: smartops/paymentservice, newName: ghcr.io/ibtissam-12/smartops/paymentservice, newTag: devops }
+  - { name: smartops/emailservice, newName: ghcr.io/ibtissam-12/smartops/emailservice, newTag: devops }
+  - { name: smartops/checkoutservice, newName: ghcr.io/ibtissam-12/smartops/checkoutservice, newTag: devops }
+  - { name: smartops/adservice, newName: ghcr.io/ibtissam-12/smartops/adservice, newTag: devops }
