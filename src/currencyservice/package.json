@@ -8,7 +8,7 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@google-cloud/profiler": "8.0.1",
+    "@google-cloud/profiler": "8.2.1",
     "@google-cloud/trace-agent": "8.0.0",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
@@ -17,11 +17,11 @@
     "@opentelemetry/api": "1.9.1",
     "@opentelemetry/exporter-otlp-grpc": "0.26.0",
     "@opentelemetry/instrumentation-grpc": "0.222.0",
-    "@opentelemetry/resources": "2.11.0",
-    "@opentelemetry/semantic-conventions": "1.43.0",
-    "@opentelemetry/sdk-trace-base": "2.11.0",
+    "@opentelemetry/resources": "2.12.1",
+    "@opentelemetry/semantic-conventions": "1.45.0",
+    "@opentelemetry/sdk-trace-base": "2.12.0",
     "@opentelemetry/sdk-node": "0.222.0",
-    "pino": "10.3.1",
+    "pino": "10.4.0",
     "xml2js": "0.6.2"
   }
 }
