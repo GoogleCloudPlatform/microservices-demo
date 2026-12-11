@@ -2,6 +2,8 @@
 
 This doc explains how to build and run the Online Boutique source code locally using the `skaffold` command-line tool.  
 
+For the backend RPC methods and message types, see the [gRPC API reference](grpc-api-reference.md).
+
 ## Prerequisites
 
 - [Docker for Desktop](https://www.docker.com/products/docker-desktop)
