@@ -1,170 +1,171 @@
-<!-- <p align="center">
-<img src="/src/frontend/static/icons/Hipster_HeroLogoMaroon.svg" width="300" alt="Online Boutique" />
-</p> -->
-![Continuous Integration](https://github.com/GoogleCloudPlatform/microservices-demo/workflows/Continuous%20Integration%20-%20Main/Release/badge.svg)
+# SmartOps
 
-**Online Boutique** is a cloud-first microservices demo application.  The application is a
-web-based e-commerce app where users can browse items, add them to the cart, and purchase them.
+## 1. L'application
 
-Google uses this application to demonstrate how developers can modernize enterprise applications using Google Cloud products, including: [Google Kubernetes Engine (GKE)](https://cloud.google.com/kubernetes-engine), [Cloud Service Mesh (CSM)](https://cloud.google.com/service-mesh), [gRPC](https://grpc.io/), [Cloud Operations](https://cloud.google.com/products/operations), [Spanner](https://cloud.google.com/spanner), [Memorystore](https://cloud.google.com/memorystore), [AlloyDB](https://cloud.google.com/alloydb), and [Gemini](https://ai.google.dev/). This application works on any Kubernetes cluster.
+SmartOps est un projet DevOps basé sur **Online Boutique**, la boutique en ligne de démonstration de Google ([microservices-demo](https://github.com/GoogleCloudPlatform/microservices-demo), licence Apache 2.0). On peut parcourir les produits, remplir un panier et passer une commande (paiement et e-mail simulés). Les services communiquent entre eux en gRPC (contrats dans `protos/`).
 
-If you’re using this demo, please **★Star** this repository to show your interest!
+| Service | Langage | Port | Rôle |
+|---|---|---|---|
+| frontend | Go | 8080 | Le site web |
+| productcatalogservice | Go | 3550 | Liste des produits |
+| currencyservice | Node.js | 7000 | Conversion des devises |
+| cartservice | C# | 7070 | Panier |
+| redis-cart | Redis | 6379 | Stockage du panier |
+| recommendationservice | Python | 8080 | Suggestions |
+| shippingservice | Go | 50051 | Livraison |
+| paymentservice | Node.js | 50051 | Paiement |
+| emailservice | Python | 8080 | E-mail de confirmation |
+| checkoutservice | Go | 5050 | Commande |
+| adservice | Java | 9555 | Publicités |
 
-**Note to Googlers:** Please fill out the form at [go/microservices-demo](http://go/microservices-demo).
+Un `loadgenerator` (Python) peut simuler des visiteurs.
 
-## Architecture
+Environnement utilisé : Windows, PowerShell, Docker Desktop. Toutes les commandes se lancent à la racine du projet.
 
-**Online Boutique** is composed of 11 microservices written in different
-languages that talk to each other over gRPC.
+## 2. Docker et CI
 
-[![Architecture of
-microservices](/docs/img/architecture-diagram.png)](/docs/img/architecture-diagram.png)
+Chaque service a son `Dockerfile`. `docker-compose.yaml` lance toute la boutique.
 
-Find **Protocol Buffers Descriptions** at the [`./protos` directory](/protos).
+```powershell
+$env:COMPOSE_PARALLEL_LIMIT = 2
+docker compose up -d --build
+docker compose ps
+```
 
-| Service                                              | Language      | Description                                                                                                                       |
-| ---------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [frontend](/src/frontend)                           | Go            | Exposes an HTTP server to serve the website. Does not require signup/login and generates session IDs for all users automatically. |
-| [cartservice](/src/cartservice)                     | C#            | Stores the items in the user's shopping cart in Redis and retrieves it.                                                           |
-| [productcatalogservice](/src/productcatalogservice) | Go            | Provides the list of products from a JSON file and ability to search products and get individual products.                        |
-| [currencyservice](/src/currencyservice)             | Node.js       | Converts one money amount to another currency. Uses real values fetched from European Central Bank. It's the highest QPS service. |
-| [paymentservice](/src/paymentservice)               | Node.js       | Charges the given credit card info (mock) with the given amount and returns a transaction ID.                                     |
-| [shippingservice](/src/shippingservice)             | Go            | Gives shipping cost estimates based on the shopping cart. Ships items to the given address (mock)                                 |
-| [emailservice](/src/emailservice)                   | Python        | Sends users an order confirmation email (mock).                                                                                   |
-| [checkoutservice](/src/checkoutservice)             | Go            | Retrieves user cart, prepares order and orchestrates the payment, shipping and the email notification.                            |
-| [recommendationservice](/src/recommendationservice) | Python        | Recommends other products based on what's given in the cart.                                                                      |
-| [adservice](/src/adservice)                         | Java          | Provides text ads based on given context words.                                                                                   |
-| [loadgenerator](/src/loadgenerator)                 | Python/Locust | Continuously sends requests imitating realistic user shopping flows to the frontend.                                              |
+Boutique : http://localhost:8080
 
-## Screenshots
+```powershell
+# Suivre les logs (Ctrl+C pour quitter)
+docker compose logs -f frontend checkoutservice
 
-| Home Page                                                                                                         | Checkout Screen                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [![Screenshot of store homepage](/docs/img/online-boutique-frontend-1.png)](/docs/img/online-boutique-frontend-1.png) | [![Screenshot of checkout screen](/docs/img/online-boutique-frontend-2.png)](/docs/img/online-boutique-frontend-2.png) |
+# Couper un service, rafraîchir la boutique, puis le relancer
+docker compose stop productcatalogservice
+docker compose start productcatalogservice
 
-## Quickstart (GKE)
+# Mémoire utilisée
+docker stats --no-stream
 
-1. Ensure you have the following requirements:
-   - [Google Cloud project](https://cloud.google.com/resource-manager/docs/creating-managing-projects#creating_a_project).
-   - Shell environment with `gcloud`, `git`, and `kubectl`.
+# Générateur de trafic
+docker compose --profile load up -d loadgenerator
 
-2. Clone the latest major version.
+# Tout arrêter
+docker compose --profile load down
+```
 
-   ```sh
-   git clone --depth 1 --branch v0 https://github.com/GoogleCloudPlatform/microservices-demo.git
-   cd microservices-demo/
-   ```
+Le pipeline (`.github/workflows/ci.yml`) valide le Compose, cherche des secrets, lance les tests, construit et scanne les images, les publie sur GHCR (sur push) et fait un test de fumée.
 
-   The `--depth 1` argument skips downloading git history.
+Les mesures de départ sont dans `docs/baseline/` (script : `scripts/measure.ps1`, qui les remplace à chaque exécution).
 
-3. Set the Google Cloud project and region and ensure the Google Kubernetes Engine API is enabled.
+## 3. Kubernetes
 
-   ```sh
-   export PROJECT_ID=<PROJECT_ID>
-   export REGION=us-central1
-   gcloud services enable container.googleapis.com \
-     --project=${PROJECT_ID}
-   ```
+Objectif : faire tourner la boutique sur un cluster local **kind** avec 1 control-plane et 2 workers (`kind-config.yaml`).
 
-   Substitute `<PROJECT_ID>` with the ID of your Google Cloud project.
+Chaque service a un `Deployment` (maintient les pods en vie) et un `Service` (donne une adresse stable dans le cluster).
 
-4. Create a GKE cluster and get the credentials for it.
+### Installer les outils
 
-   ```sh
-   gcloud container clusters create-auto online-boutique \
-     --project=${PROJECT_ID} --region=${REGION} \
-     --labels dev-tutorial=online-boutique
-   ```
+```powershell
+winget install -e --id Kubernetes.kubectl
+winget install -e --id Kubernetes.kind
+```
 
-   Creating the cluster may take a few minutes.
+Rouvrir le terminal, puis vérifier :
 
-5. Deploy Online Boutique to the cluster.
+```powershell
+docker version
+kubectl version --client
+kind version
+```
 
-   ```sh
-   kubectl apply -f ./release/kubernetes-manifests.yaml
-   ```
+Si `kind` n'est pas reconnu :
 
-6. Wait for the pods to be ready.
+```powershell
+$kind = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet" -Recurse -Filter "kind*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($kind) {
+    $dir = $kind.DirectoryName
+    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    [Environment]::SetEnvironmentVariable("Path", "$userPath;$dir", "User")
+    $env:Path += ";$dir"
+    kind version
+} else {
+    "kind.exe introuvable"
+}
+```
 
-   ```sh
-   kubectl get pods
-   ```
+### Créer le cluster et déployer
 
-   After a few minutes, you should see the Pods in a `Running` state:
+```powershell
+kind create cluster --name smartops --config kind-config.yaml
+kubectl get nodes
 
-   ```
-   NAME                                     READY   STATUS    RESTARTS   AGE
-   adservice-76bdd69666-ckc5j               1/1     Running   0          2m58s
-   cartservice-66d497c6b7-dp5jr             1/1     Running   0          2m59s
-   checkoutservice-666c784bd6-4jd22         1/1     Running   0          3m1s
-   currencyservice-5d5d496984-4jmd7         1/1     Running   0          2m59s
-   emailservice-667457d9d6-75jcq            1/1     Running   0          3m2s
-   frontend-6b8d69b9fb-wjqdg                1/1     Running   0          3m1s
-   loadgenerator-665b5cd444-gwqdq           1/1     Running   0          3m
-   paymentservice-68596d6dd6-bf6bv          1/1     Running   0          3m
-   productcatalogservice-557d474574-888kr   1/1     Running   0          3m
-   recommendationservice-69c56b74d4-7z8r5   1/1     Running   0          3m1s
-   redis-cart-5f59546cdd-5jnqf              1/1     Running   0          2m58s
-   shippingservice-6ccc89f8fd-v686r         1/1     Running   0          2m58s
-   ```
+docker compose build
+$services = "frontend","productcatalogservice","currencyservice","cartservice","recommendationservice","shippingservice","paymentservice","emailservice","checkoutservice","adservice"
+foreach ($s in $services) { kind load docker-image "smartops/${s}:dev" --name smartops }
 
-7. Access the web frontend in a browser using the frontend's external IP.
+kubectl apply -k k8s/overlays/local
+kubectl get pods -o wide
+kubectl get services
+```
 
-   ```sh
-   kubectl get service frontend-external | awk '{print $4}'
-   ```
+Ouvrir la boutique sur http://localhost:8080 (faire d'abord `docker compose down` si le port est pris) :
 
-   Visit `http://EXTERNAL_IP` in a web browser to access your instance of Online Boutique.
+```powershell
+kubectl port-forward service/frontend 8080:80
+```
 
-8. Congrats! You've deployed the default Online Boutique. To deploy a different variation of Online Boutique (e.g., with Google Cloud Operations tracing, Istio, etc.), see [Deploy Online Boutique variations with Kustomize](#deploy-online-boutique-variations-with-kustomize).
+### Expérimenter
 
-9. Once you are done with it, delete the GKE cluster.
+```powershell
+# Supprimer un pod : Kubernetes en recrée un
+kubectl delete pod NOM_DU_POD      # remplacer par un vrai nom
+kubectl get pods -o wide
 
-   ```sh
-   gcloud container clusters delete online-boutique \
-     --project=${PROJECT_ID} --region=${REGION}
-   ```
+# Changer le nombre de répliques
+kubectl scale deployment frontend --replicas=5
+kubectl scale deployment frontend --replicas=2
 
-   Deleting the cluster may take a few minutes.
+# Logs et diagnostic
+kubectl logs deployment/checkoutservice
+kubectl describe pod NOM_DU_POD
 
-## Additional deployment options
+# Redémarrer progressivement
+kubectl rollout restart deployment/frontend
+kubectl rollout status deployment/frontend
+```
 
-- **Terraform**: [See these instructions](/terraform) to learn how to deploy Online Boutique using [Terraform](https://www.terraform.io/intro).
-- **Istio / Cloud Service Mesh**: [See these instructions](/kustomize/components/service-mesh-istio/README.md) to deploy Online Boutique alongside an Istio-backed service mesh.
-- **Non-GKE clusters (Minikube, Kind, etc)**: See the [Development guide](/docs/development-guide.md) to learn how you can deploy Online Boutique on non-GKE clusters.
-- **AI assistant using Gemini**: [See these instructions](/kustomize/components/shopping-assistant/README.md) to deploy a Gemini-powered AI assistant that suggests products to purchase based on an image.
-- **And more**: The [`/kustomize` directory](/kustomize) contains instructions for customizing the deployment of Online Boutique with other variations.
+Supprimer le cluster : `kind delete cluster --name smartops`
 
-## Documentation
+## 4. Kustomize
 
-- [Development](/docs/development-guide.md) to learn how to run and develop this app locally.
+Objectif : réutiliser les mêmes manifestes pour plusieurs environnements sans les copier.
 
-## Demos featuring Online Boutique
+```
+k8s/
+├── base/                       les 11 manifestes communs
+│   └── kustomization.yaml
+└── overlays/
+    ├── local/                  images construites sur le PC
+    │   ├── kustomization.yaml
+    │   ├── replicas-patch.yaml
+    │   └── resources-patch.yaml
+    └── ci/                     images publiées sur GHCR
+        └── kustomization.yaml
+```
 
-- [Security hardening of the OnlineBoutique sample apps with the Docker Hardened Images (DHI)](https://medium.com/google-cloud/security-hardening-of-the-onlineboutique-sample-apps-with-docker-hardened-images-dhi-ca1fad348343)
-- [alpine, distroless or scratch?](https://medium.com/google-cloud/alpine-distroless-or-scratch-caac35250e0b)
-- [Platform Engineering in action: Deploy the Online Boutique sample apps with Score and Humanitec](https://medium.com/p/d99101001e69)
-- [The new Kubernetes Gateway API with Istio and Anthos Service Mesh (ASM)](https://medium.com/p/9d64c7009cd)
-- [Use Azure Redis Cache with the Online Boutique sample on AKS](https://medium.com/p/981bd98b53f8)
-- [Sail Sharp, 8 tips to optimize and secure your .NET containers for Kubernetes](https://medium.com/p/c68ba253844a)
-- [Deploy multi-region application with Anthos and Google cloud Spanner](https://medium.com/google-cloud/a2ea3493ed0)
-- [Use Google Cloud Memorystore (Redis) with the Online Boutique sample on GKE](https://medium.com/p/82f7879a900d)
-- [Use Helm to simplify the deployment of Online Boutique, with a Service Mesh, GitOps, and more!](https://medium.com/p/246119e46d53)
-- [How to reduce microservices complexity with Apigee and Anthos Service Mesh](https://cloud.google.com/blog/products/application-modernization/api-management-and-service-mesh-go-together)
-- [gRPC health probes with Kubernetes 1.24+](https://medium.com/p/b5bd26253a4c)
-- [Use Google Cloud Spanner with the Online Boutique sample](https://medium.com/p/f7248e077339)
-- [Seamlessly encrypt traffic from any apps in your Mesh to Memorystore (redis)](https://medium.com/google-cloud/64b71969318d)
-- [Strengthen your app's security with Cloud Service Mesh and Anthos Config Management](https://cloud.google.com/service-mesh/docs/strengthen-app-security)
-- [From edge to mesh: Exposing service mesh applications through GKE Ingress](https://cloud.google.com/architecture/exposing-service-mesh-apps-through-gke-ingress)
-- [Take the first step toward SRE with Cloud Operations Sandbox](https://cloud.google.com/blog/products/operations/on-the-road-to-sre-with-cloud-operations-sandbox)
-- [Deploying the Online Boutique sample application on Cloud Service Mesh](https://cloud.google.com/service-mesh/docs/onlineboutique-install-kpt)
-- [Anthos Service Mesh Workshop: Lab Guide](https://codelabs.developers.google.com/codelabs/anthos-service-mesh-workshop)
-- [KubeCon EU 2019 - Reinventing Networking: A Deep Dive into Istio's Multicluster Gateways - Steve Dake, Independent](https://youtu.be/-t2BfT59zJA?t=982)
-- Google Cloud Next'18 SF
-  - [Day 1 Keynote](https://youtu.be/vJ9OaAqfxo4?t=2416) showing GKE On-Prem
-  - [Day 3 Keynote](https://youtu.be/JQPOPV_VH5w?t=815) showing Stackdriver
-    APM (Tracing, Code Search, Profiler, Google Cloud Build)
-  - [Introduction to Service Management with Istio](https://www.youtube.com/watch?v=wCJrdKdD6UM&feature=youtu.be&t=586)
-- [Google Cloud Next'18 London – Keynote](https://youtu.be/nIq2pkNcfEI?t=3071)
-  showing Stackdriver Incident Response Management
-- [Microservices demo showcasing Go Micro](https://github.com/go-micro/demo)
+- **Patches** (`local`) : `frontend` à 2 répliques, produits et devises à 1, moins de ressources réservées pour le `frontend`, variable `ENV_PLATFORM`.
+- **Images** (`ci`) : remplace les images locales par celles de GHCR.
+- **CI** : le job `kustomize` met le SHA du commit comme tag et génère les manifestes. Il ne déploie pas encore.
+
+```powershell
+# Afficher le résultat sans déployer
+kubectl kustomize k8s/overlays/local
+kubectl kustomize k8s/overlays/ci
+```
+
+## 5. Prochaines étapes
+
+1. **CD** : créer un cluster kind dans le pipeline, déployer, tester la boutique. Les images GHCR sont privées par défaut : prévoir l'accès.
+2. **Terraform** : décrire l'infrastructure (`terraform/`).
+3. **Monitoring** (observabilité) : suivre l’état des pods, le CPU, la mémoire et les erreurs avec Prometheus et Grafana, puis comparer les mesures avant/après.
+4. **Assistant IA**.
+5. **Rapport**.

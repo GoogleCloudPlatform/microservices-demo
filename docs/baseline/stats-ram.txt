@@ -1,0 +1,12 @@
+﻿CONTAINER ID   NAME                               CPU %     MEM USAGE / LIMIT   MEM %     NET I/O           BLOCK I/O         PIDS
+8901a7823ecb   smartops-frontend-1                0.00%     6.852MiB / 128MiB   5.35%     12.6kB / 24.3kB   4.1kB / 0B        6
+c5a457cde7b5   smartops-checkoutservice-1         0.00%     3.77MiB / 64MiB     5.89%     2.4kB / 126B      0B / 0B           6
+ca2f2b6b84ae   smartops-cartservice-1             0.28%     30.17MiB / 128MiB   23.57%    6.62kB / 3.73kB   6.15MB / 0B       28
+1d589811af1f   smartops-redis-cart-1              0.25%     8.773MiB / 64MiB    13.71%    5.55kB / 3.16kB   66.7MB / 0B       6
+107bc09aaa8b   smartops-shippingservice-1         0.00%     3.809MiB / 64MiB    5.95%     2.95kB / 126B     17.7MB / 0B       6
+bb44f80ddb74   smartops-productcatalogservice-1   0.00%     6.344MiB / 128MiB   4.96%     4.2kB / 3.92kB    0B / 0B           9
+afffed3e15ec   smartops-recommendationservice-1   0.09%     50.83MiB / 128MiB   39.71%    3kB / 126B        22.1MB / 0B       9
+a614f820c708   smartops-paymentservice-1          0.02%     22.73MiB / 128MiB   17.76%    2.79kB / 126B     926kB / 0B        11
+40a77fdd0c20   smartops-emailservice-1            0.08%     60.78MiB / 128MiB   47.48%    3.21kB / 126B     25.2MB / 0B       8
+79e3c1c32b0d   smartops-adservice-1               0.04%     69.05MiB / 300MiB   23.02%    3.42kB / 687B     96.1MB / 32.8kB   15
+b648401fa316   smartops-currencyservice-1         0.01%     92.34MiB / 128MiB   72.14%    6.64kB / 3.38kB   71.5MB / 0B       11

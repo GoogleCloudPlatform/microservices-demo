@@ -1,0 +1,214 @@
+# =====================================================================
+# Pipeline CI de SmartOps (J2)
+# Emplacement obligatoire : .github/workflows/ci.yml
+# =====================================================================
+name: CI
+
+# ---- Déclencheurs (équivalent des triggers d'un Jenkinsfile) ----
+# Inspiré de ci-main.yaml / ci-pr.yaml du dépôt original de Google :
+# on ignore les changements qui ne touchent pas le code (README, docs).
+on:
+  push:
+    branches: [main, devops]   # à chaque push sur ces branches
+    paths-ignore:
+      - '**/README.md'
+      - 'docs/**'
+  pull_request:                # et à chaque pull request
+    paths-ignore:
+      - '**/README.md'
+      - 'docs/**'
+
+# Annule l'exécution en cours si un nouveau commit arrive sur la même branche / PR
+# (idée reprise de ci-pr.yaml de Google : économise des minutes de calcul)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Droits par défaut du GITHUB_TOKEN : lecture seule (moindre privilège)
+permissions:
+  contents: read
+
+jobs:
+  # -------------------------------------------------------------------
+  # JOB 1 : valider le fichier Compose (rapide, échoue tôt)
+  # -------------------------------------------------------------------
+  validate:
+    name: Valider docker-compose
+    timeout-minutes: 5
+    runs-on: ubuntu-latest                 # machine fournie par GitHub
+    steps:
+      - uses: actions/checkout@v4          # récupère le code (checkout scm)
+      - run: docker compose -f docker-compose.yaml config -q
+
+  # -------------------------------------------------------------------
+  # JOB 2 : chercher des secrets dans le code ET l'historique Git
+  # (tourne en parallèle de validate)
+  # -------------------------------------------------------------------
+  secrets:
+    name: Chercher des secrets (gitleaks)
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                   # tout l'historique, pas seulement le dernier commit
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # fourni automatiquement par GitHub
+
+  # -------------------------------------------------------------------
+  # JOB 3 : tests unitaires existants dans le code de l'application
+  # (Go : 4 services ; .NET : cartservice). Bloque le build en cas d'échec.
+  # -------------------------------------------------------------------
+  test-go:
+    name: Tests Go (${{ matrix.service }})
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [frontend, productcatalogservice, shippingservice, checkoutservice]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/${{ matrix.service }}/go.mod   # même version que le service
+          cache-dependency-path: src/${{ matrix.service }}/go.sum
+      - name: go test
+        working-directory: src/${{ matrix.service }}
+        run: go test ./... -v
+
+  test-dotnet:
+    name: Tests .NET (cartservice)
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: dotnet test
+        run: dotnet test src/cartservice/tests
+
+  # -------------------------------------------------------------------
+  # JOB 4 : construire, scanner, publier les 11 images
+  # -------------------------------------------------------------------
+  build-scan-push:
+    name: Build, scan, publier (${{ matrix.service }})
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    needs: [validate, test-go, test-dotnet]   # on ne construit que si validation ET tests sont verts
+    permissions:
+      contents: read
+      packages: write                      # nécessaire pour publier sur GHCR
+    strategy:
+      fail-fast: false                     # un échec n'arrête pas les autres images
+      matrix:                              # 1 définition -> 11 jobs parallèles
+        include:
+          - { service: frontend,              context: src/frontend }
+          - { service: productcatalogservice, context: src/productcatalogservice }
+          - { service: currencyservice,       context: src/currencyservice }
+          - { service: cartservice,           context: src/cartservice/src }   # Dockerfile dans le sous-dossier src
+          - { service: recommendationservice, context: src/recommendationservice }
+          - { service: shippingservice,       context: src/shippingservice }
+          - { service: paymentservice,        context: src/paymentservice }
+          - { service: emailservice,          context: src/emailservice }
+          - { service: checkoutservice,       context: src/checkoutservice }
+          - { service: adservice,             context: src/adservice }
+          - { service: loadgenerator,         context: src/loadgenerator }
+    env:
+      # ex. ghcr.io/ibtissam-12/smartops/frontend
+      IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3     # active BuildKit (build moderne + cache)
+
+      # 1) Build : l'image reste sur la machine (load) pour pouvoir être scannée
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}   # tag = identifiant du commit
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      # 2) Scan de sécurité AVANT toute publication
+      - name: Scan Trivy (HIGH et CRITICAL)
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true             # uniquement les failles ayant un correctif
+          format: table
+          exit-code: "0"                   # rapport seulement ; "1" = bloquer plus tard
+
+      # 3) Publication, uniquement sur un push (jamais sur une pull request)
+      - name: Connexion à GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier sur GHCR
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:${{ github.ref_name }}
+          cache-from: type=gha,scope=${{ matrix.service }}   # réutilise le cache : quasi instantané
+
+  # -------------------------------------------------------------------
+  # JOB 5 : test de fumée (l'application complète démarre-t-elle ?)
+  # -------------------------------------------------------------------
+  smoke-test:
+    name: Test de fumée (application complète)
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Démarrer la boutique
+        run: docker compose -f docker-compose.yaml up -d --build
+
+      - name: Attendre le frontend
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fs http://localhost:8080 > /dev/null; then
+              echo "Frontend OK"; exit 0
+            fi
+            sleep 5
+          done
+          docker compose -f docker-compose.yaml ps
+          docker compose -f docker-compose.yaml logs --tail 50
+          exit 1
+
+      - name: Arrêter
+        if: always()                       # même si le test échoue (post { always } de Jenkins)
+        run: docker compose -f docker-compose.yaml down -v
+  kustomize:
+    name: Préparer les manifestes Kubernetes
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier l'overlay local
+        run: kubectl kustomize k8s/overlays/local > /dev/null
+      - name: Générer les manifestes CI
+        run: |
+          sed -i "s/newTag: devops/newTag: ${{ github.sha }}/" k8s/overlays/ci/kustomization.yaml
+          kubectl kustomize k8s/overlays/ci > rendered.yaml
+          grep "image:" rendered.yaml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manifests
+          path: rendered.yaml

@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  template:
+    spec:
+      containers:
+        - name: server          # indique quel conteneur modifier
+          env:
+            - name: ENV_PLATFORM
+              value: "local"
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
