@@ -10,7 +10,7 @@ cryptography==51.0.1
     # via google-auth
 google-api-core==2.28.1
     # via -r requirements.in
-google-auth==2.63.5
+google-auth==2.63.6
     # via google-api-core
 googleapis-common-protos==1.76.0
     # via

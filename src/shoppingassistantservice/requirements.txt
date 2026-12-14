@@ -48,7 +48,7 @@ google-api-core==2.46.1
     #   google-cloud-monitoring
     #   google-cloud-secret-manager
     #   google-cloud-storage
-google-auth==2.63.5
+google-auth==2.63.6
     # via
     #   google-api-core
     #   google-cloud-alloydb
@@ -125,7 +125,7 @@ itsdangerous==2.2.0
     # via flask
 jinja2==3.1.6
     # via flask
-jsonpatch==1.48
+jsonpatch==1.49
     # via langchain-core
 jsonpointer==3.12
     # via
@@ -152,7 +152,7 @@ langchain-protocol==0.0.22
     # via
     #   langchain-core
     #   langgraph-sdk
-langgraph==1.3.2
+langgraph==1.3.3
     # via langchain
 langgraph-checkpoint==4.3.2
     # via
@@ -160,7 +160,7 @@ langgraph-checkpoint==4.3.2
     #   langgraph-prebuilt
 langgraph-prebuilt==1.1.3
     # via langgraph
-langgraph-sdk==0.4.16
+langgraph-sdk==0.4.17
     # via langgraph
 langsmith==0.16.12
     # via langchain-core
