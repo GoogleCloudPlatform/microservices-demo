@@ -68,7 +68,7 @@ python-engineio==4.15.3
     # via
     #   locust
     #   python-socketio
-python-socketio==5.19.0
+python-socketio==5.20.0
     # via locust
 pyzmq==27.3.0
     # via locust

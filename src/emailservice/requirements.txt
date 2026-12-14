@@ -12,7 +12,7 @@ google-api-core==2.28.1
     # via
     #   -r requirements.in
     #   google-cloud-trace
-google-auth==2.63.5
+google-auth==2.63.6
     # via
     #   google-api-core
     #   google-cloud-trace
