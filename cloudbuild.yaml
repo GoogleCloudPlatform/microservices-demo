@@ -27,7 +27,7 @@
 
 steps:
 - id: 'Deploy application to cluster'
-  name: 'gcr.io/k8s-skaffold/skaffold:v2.16.1'
+  name: 'gcr.io/k8s-skaffold/skaffold:v2.25.0'
   entrypoint: 'bash'
   args:
   - '-c'
