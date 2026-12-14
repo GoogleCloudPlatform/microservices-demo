@@ -1,8 +1,18 @@
 {
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
     'github>GoogleCloudPlatform/kubernetes-engine-samples//.github/renovate-configs/dee-platform-ops.json5',
     'schedule:earlyMondays',
   ],
+  // Dashboard-only mode: track all updates on Issue #728 without auto-opening PRs.
+  // Weekly updates are consolidated into a single PR via our scheduled automation.
+  dependencyDashboardApproval: true,
+  vulnerabilityAlerts: {
+    enabled: false,
+  },
+  lockFileMaintenance: {
+    enabled: false,
+  },
   'pip-compile': {
     enabled: true,
     managerFilePatterns: [
@@ -24,4 +34,11 @@
       'kustomize/base/**',
     ],
   },
+  packageRules: [
+    {
+      matchPackageNames: ['*'],
+      dependencyDashboardApproval: true,
+    },
+  ],
+  minimumReleaseAge: '7 days',
 }
