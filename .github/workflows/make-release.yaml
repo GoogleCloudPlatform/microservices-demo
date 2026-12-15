@@ -42,15 +42,17 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Fetch all history for all tags and branches
           fetch-depth: 0
           token: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
 
       - name: Validate Version Format
+        env:
+          NEW_VERSION: ${{ inputs.version }}
         run: |
-          if [[ ! "${{ inputs.version }}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ ! "${NEW_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Error: Version must match format vX.Y.Z (e.g., v1.2.3)"
             exit 1
           fi
@@ -60,7 +62,7 @@ jobs:
           sudo ln -s $(which sed) /usr/local/bin/gsed
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           # Supports either WIF (recommended) or Service Account key credentials
           workload_identity_provider: ${{ secrets.RELEASE_GCP_WORKLOAD_IDENTITY_PROVIDER || secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -70,11 +72,13 @@ jobs:
           create_credentials_file: true
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
 
       - name: Configure Docker authentication
+        env:
+          REPO_PREFIX: ${{ inputs.repo_prefix }}
         run: |
-          REGISTRY_IMAGES=$(echo "${{ inputs.repo_prefix }}" | cut -d'/' -f1)
+          REGISTRY_IMAGES=$(echo "${REPO_PREFIX}" | cut -d'/' -f1)
           gcloud auth configure-docker "$REGISTRY_IMAGES"
           gcloud auth configure-docker "us-docker.pkg.dev"
 
@@ -83,11 +87,13 @@ jobs:
           TAG: ${{ inputs.version }}
           REPO_PREFIX: ${{ inputs.repo_prefix }}
           PROJECT_ID: ${{ inputs.project_id }}
+          GIT_AUTHOR_NAME: ${{ github.actor }}
+          GIT_AUTHOR_EMAIL: ${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com
         run: |
-          # Configure Git user identity for committing release changes
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          
+          # Attribute release commits to the triggering maintainer so cla/google passes
+          git config --global user.name "${GIT_AUTHOR_NAME}"
+          git config --global user.email "${GIT_AUTHOR_EMAIL}"
+
           bash ./docs/releasing/make-release.sh
 
       - name: Create Pull Request
