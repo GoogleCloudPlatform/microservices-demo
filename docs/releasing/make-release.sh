@@ -17,8 +17,7 @@
 # This script creates a new release by:
 # - 1. building/pushing images
 # - 2. injecting tags into YAML manifests
-# - 3. creating a new git tag
-# - 4. pushing the tag/commit to main.
+# - 3. creating and pushing a release branch (tag is created on main after PR merge).
 
 set -euo pipefail
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
@@ -55,15 +54,13 @@ git pull
 # build and push images
 "${SCRIPT_DIR}"/make-helm-chart.sh
 
-# create git release / push to new branch
+# create git release branch and push upstream (tag is created on main after the PR merges)
 git checkout -b "release/${TAG}"
 git add "${REPO_ROOT}/release/"
 git add "${REPO_ROOT}/kustomize/base/"
 git add "${REPO_ROOT}/helm-chart/"
 git commit --allow-empty -m "Release $TAG"
 log "Pushing k8s manifests to release/${TAG}..."
-git tag "$TAG"
 git push --set-upstream origin "release/${TAG}"
-git push --tags
 
-log "Successfully tagged release $TAG."
+log "Successfully pushed release/${TAG}."

@@ -39,7 +39,7 @@ This workflow will:
 1. Build and push the container images for all services.
 2. Regenerate YAML manifests and Kustomize bases.
 3. Package and push the Helm chart.
-4. Create and push a new branch `release/vX.Y.Z` and a git tag `vX.Y.Z`.
+4. Create and push a new branch `release/vX.Y.Z` (the git tag `vX.Y.Z` is created on `main` automatically after the PR is merged).
 5. Automatically open a Pull Request targeting `main` with the release checklist.
 
 ### Alternative: Manual release script
@@ -58,11 +58,11 @@ Once the script completes, you can go to the GitHub branches list to manually cr
 
 This process is going to trigger multiple CI checks as well as stage the release onto a temporary cluster. Once the PR has been approved and all checks are successfully passing, you can then merge the branch. Make sure to include the release draft (see next section) in the pull-request description for reviewers to see.
 
-Once reviewed and you're ready to merge, make sure to not delete the release branch or the tags during that process.
+Once reviewed and you're ready to merge, make sure to not delete the release branch during that process.
 
 ## Add notes to the release
 
-Once the PR has been fully merged, you are ready to create a new release for the newly created [tag](https://github.com/GoogleCloudPlatform/microservices-demo/tags).
+Once the PR has been fully merged, the `Tag Release on Merge` workflow automatically tags the merged commit on `main` with `vX.Y.Z`. You are then ready to create a new release for that [tag](https://github.com/GoogleCloudPlatform/microservices-demo/tags) (or create the tag targeting `main` directly from the GitHub Releases UI if the workflow has not finished):
 - Click the breadcrumbs on the row of the latest tag that was created in the [tags](https://github.com/GoogleCloudPlatform/microservices-demo/tags) page
 - Select the `Create release` option
 
@@ -102,8 +102,8 @@ Once the release notes are published, you should then replace the version of the
 
   ```sh
   export MAJOR_TAG=v0 # Edit this as needed (to v1/v2/v3/etc)
-  git checkout release/${TAG}
-  git pull
+  git checkout main
+  git pull origin main
   git push --delete origin ${MAJOR_TAG} # Delete the remote tag (if it exists)
   git tag --delete ${MAJOR_TAG} # Delete the local tag (if it exists)
   git tag -a ${MAJOR_TAG} -m "Updating ${MAJOR_TAG} to its most recent release: ${TAG}"
