@@ -33,11 +33,11 @@ jobs:
       id-token: write
     steps:
       - id: auth
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: 'projects/816257685787/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider'
           service_account: 'github-action-runner@online-boutique-ci.iam.gserviceaccount.com'
-      - uses: google-github-actions/setup-gcloud@v3
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
         with:
           install_components: 'gke-gcloud-auth-plugin'
       - name: Delete closed PR namespaces in staging cluster
