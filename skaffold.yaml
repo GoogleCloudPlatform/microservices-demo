@@ -50,8 +50,10 @@ build:
   tagPolicy:
     gitCommit: {}
   local:
+    concurrency: 4
     useDockerCLI: true
     useBuildkit: true
+    tryImportMissing: true
 manifests:
   kustomize:
     paths:
@@ -106,8 +108,10 @@ build:
   - image: loadgenerator
     context: src/loadgenerator
   local:
+    concurrency: 4
     useDockerCLI: true
     useBuildkit: true
+    tryImportMissing: true
 manifests:
   rawYaml:
   - ./kubernetes-manifests/loadgenerator.yaml

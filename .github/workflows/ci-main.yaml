@@ -15,22 +15,29 @@
 name: "Continuous Integration - Main/Release"
 on:
   push:
-    # run on pushes to main or release/*
+    # Run on pushes to main or release/* when application code or deployed manifests change
     branches:
       - main
       - release/*
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - 'kustomize/**'
-      - '.github/workflows/kustomize-build-ci.yaml'
-      - 'terraform/**'
-      - '.github/workflows/terraform-validate-ci.yaml'
-      - 'helm-chart/**'
-      - '.github/workflows/helm-chart-ci.yaml'
+    paths:
+      - 'src/**'
+      - 'kubernetes-manifests/**'
+      - 'kustomize/components/network-policies/**'
+      - 'skaffold.yaml'
+      - '.github/workflows/ci-main.yaml'
+
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_ID: "online-boutique-ci"
+  PR_CLUSTER: "prs-gke-cluster"
+  REGION: "us-central1"
+  SKAFFOLD_VERSION: "v2.26.0"
 
 jobs:
   code-tests:
@@ -39,20 +46,34 @@ jobs:
       contents: read
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
     - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
       env:
         DOTNET_INSTALL_DIR: "./.dotnet"
       with:
         dotnet-version: '10.0'
+    - name: Cache NuGet Packages
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('src/cartservice/**/*.csproj') }}
+        restore-keys: |
+          nuget-${{ runner.os }}-
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
       with:
         go-version: '1.27'
+        cache: true
+        cache-dependency-path: |
+          src/shippingservice/go.sum
+          src/productcatalogservice/go.sum
+          src/frontend/go.sum
     - name: Go Unit Tests
       timeout-minutes: 10
       run: |
-        for SERVICE in "shippingservice" "productcatalogservice"; do
-          echo "testing $SERVICE..."
-          pushd src/$SERVICE
+        for GO_PACKAGE in "shippingservice" "productcatalogservice" "frontend/validator"; do
+          echo "Testing $GO_PACKAGE..."
+          pushd "src/$GO_PACKAGE"
           go test
           popd
         done
@@ -66,90 +87,104 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    strategy:
-      matrix:
-        profile: ["local-code"]
-      fail-fast: true
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
     - id: auth
       uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
       with:
         workload_identity_provider: 'projects/816257685787/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider'
         service_account: 'github-action-runner@online-boutique-ci.iam.gserviceaccount.com'
-    - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+        create_credentials_file: true
+        token_format: 'access_token'
+    - name: Get GKE Credentials
+      uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395 # v3
       with:
-        install_components: 'gke-gcloud-auth-plugin'
-    - name: Set up QEMU
-      uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        cluster_name: ${{ env.PR_CLUSTER }}
+        location: ${{ env.REGION }}
+        project_id: ${{ env.PROJECT_ID }}
+    - name: Login to Artifact Registry
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      with:
+        registry: us-docker.pkg.dev
+        username: oauth2accesstoken
+        password: ${{ steps.auth.outputs.access_token }}
+    - name: Cache Skaffold Binary
+      id: cache-skaffold-bin
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/.local/bin/skaffold
+        key: skaffold-bin-${{ runner.os }}-${{ env.SKAFFOLD_VERSION }}
     - name: Install Skaffold
+      if: steps.cache-skaffold-bin.outputs.cache-hit != 'true'
       run: |
-        curl -Lo skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64
-        chmod +x skaffold
-        sudo mv skaffold /usr/local/bin
-    - name: Cache Skaffold cache
+        mkdir -p ~/.local/bin
+        curl -fsSL -o ~/.local/bin/skaffold "https://storage.googleapis.com/skaffold/releases/${SKAFFOLD_VERSION}/skaffold-linux-amd64"
+        chmod +x ~/.local/bin/skaffold
+    - name: Add Skaffold to PATH
+      run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    - name: Cache Skaffold Cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/.skaffold/cache
-        key: skaffold-${{ runner.os }}-${{ github.workflow }}-${{ github.run_id }}
+        key: skaffold-cache-${{ runner.os }}-${{ github.sha }}
         restore-keys: |
-          skaffold-${{ runner.os }}-${{ github.workflow }}-
-    - name: Build + Deploy PR images to GKE
+          skaffold-cache-${{ runner.os }}-
+          skaffold-${{ runner.os }}-Continuous Integration - Main/Release-
+    - name: Build + Deploy images to GKE
       timeout-minutes: 20
       run: |
-        PR_NUMBER=$(echo $GITHUB_REF | awk 'BEGIN { FS = "/" } ; { print $3 }')
+        PR_NUMBER=$(echo "$GITHUB_REF" | awk 'BEGIN { FS = "/" } ; { print $3 }')
         NAMESPACE="pr${PR_NUMBER}"
-        echo "NAMESPACE=$NAMESPACE" >> $GITHUB_ENV
-        echo "PR_NUMBER=$PR_NUMBER" >> $GITHUB_ENV
+        echo "NAMESPACE=$NAMESPACE" >> "$GITHUB_ENV"
+        echo "PR_NUMBER=$PR_NUMBER" >> "$GITHUB_ENV"
 
-        yes | gcloud auth configure-docker us-docker.pkg.dev
-        gcloud container clusters get-credentials $PR_CLUSTER --region $REGION --project $PROJECT_ID
         cat <<EOF | kubectl apply -f -
         apiVersion: v1
         kind: Namespace
         metadata:
           name: $NAMESPACE
         EOF
-        echo Deploying application
+        echo "Deploying application to namespace ${NAMESPACE}..."
         skaffold config set --global local-cluster false
-        skaffold run --default-repo=us-docker.pkg.dev/$PROJECT_ID/$GITHUB_REF --tag=$GITHUB_SHA --namespace=$NAMESPACE -p network-policies
-      env:
-        PROJECT_ID: "online-boutique-ci"
-        PR_CLUSTER: "prs-gke-cluster"
-        REGION: "us-central1"
+        skaffold run \
+          --default-repo="us-docker.pkg.dev/${PROJECT_ID}/refs/heads/main" \
+          --tag="$GITHUB_SHA" \
+          --namespace="$NAMESPACE" \
+          -p network-policies
     - name: Wait For Pods
       timeout-minutes: 20
       run: |
         set -x
-        kubectl config set-context --current --namespace=$NAMESPACE
-        kubectl wait --for=condition=available --timeout=1000s deployment/redis-cart
-        kubectl wait --for=condition=available --timeout=1000s deployment/adservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/cartservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/checkoutservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/currencyservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/emailservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/frontend
-        kubectl wait --for=condition=available --timeout=1000s deployment/loadgenerator
-        kubectl wait --for=condition=available --timeout=1000s deployment/paymentservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/productcatalogservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/recommendationservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/shippingservice
+        kubectl config set-context --current --namespace="$NAMESPACE"
+        kubectl wait --for=condition=available --timeout=1000s \
+          deployment/redis-cart \
+          deployment/adservice \
+          deployment/cartservice \
+          deployment/checkoutservice \
+          deployment/currencyservice \
+          deployment/emailservice \
+          deployment/frontend \
+          deployment/loadgenerator \
+          deployment/paymentservice \
+          deployment/productcatalogservice \
+          deployment/recommendationservice \
+          deployment/shippingservice
     - name: Smoke Test
       timeout-minutes: 5
       run: |
         set -x
-        # start fresh loadgenerator pod
+        # Start fresh loadgenerator pod so stats reflect this deployment
         kubectl delete pod -l app=loadgenerator
-        # wait for requests to come in
+        # Wait for requests to come in
         REQUEST_COUNT="0"
-        while [[ "$REQUEST_COUNT"  -lt "50"  ]]; do
-            sleep 5
-            REQUEST_COUNT=$(kubectl logs -l app=loadgenerator | grep Aggregated | awk '{print $2}')
+        while [[ "${REQUEST_COUNT:-0}" -lt "50" ]]; do
+            sleep 3
+            REQUEST_COUNT=$(kubectl logs -l app=loadgenerator -c main 2>/dev/null | grep Aggregated | tail -n 1 | awk '{print $2}' || true)
         done
-        # ensure there are no errors hitting endpoints
-        ERROR_COUNT=$(kubectl logs -l app=loadgenerator | grep Aggregated | awk '{print $3}' | sed "s/[(][^)]*[)]//g")
-        if [[ "$ERROR_COUNT" -gt "0" ]]; then
+        # Ensure there are no errors hitting endpoints
+        ERROR_COUNT=$(kubectl logs -l app=loadgenerator -c main | grep Aggregated | tail -n 1 | awk '{print $3}' | sed "s/[(][^)]*[)]//g")
+        if [[ "${ERROR_COUNT:-0}" -gt "0" ]]; then
           exit 1
         fi

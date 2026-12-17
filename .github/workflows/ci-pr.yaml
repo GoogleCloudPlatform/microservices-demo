@@ -17,16 +17,9 @@ on:
   pull_request:
     branches:
       - main
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - 'kustomize/**'
-      - '.github/workflows/kustomize-build-ci.yaml'
-      - 'terraform/**'
-      - '.github/workflows/terraform-validate-ci.yaml'
-      - 'helm-chart/**'
-      - '.github/workflows/helm-chart-ci.yaml'
+
+permissions:
+  contents: read
 
 # Ensure this workflow only runs for the most recent commit of a pull-request
 concurrency:
@@ -38,35 +31,87 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      pull-requests: read
     steps:
-    - uses: actions/checkout@v7
-    - uses: actions/setup-dotnet@v6
+    - name: Detect Changed Files
+      id: changes
       env:
-        DOTNET_INSTALL_DIR: "./.dotnet"
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: |
+        CHANGED_FILES=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename' || true)
+        if [[ -z "$CHANGED_FILES" ]]; then
+          echo "Unable to determine changed files; running all unit tests."
+          echo "run_go_tests=true" >> "$GITHUB_OUTPUT"
+          echo "run_csharp_tests=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "Changed files:"
+        echo "$CHANGED_FILES"
+        if echo "$CHANGED_FILES" | grep -qE '^(src/(shippingservice|productcatalogservice|frontend)/|\.github/workflows/ci-pr\.yaml$)'; then
+          echo "run_go_tests=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "run_go_tests=false" >> "$GITHUB_OUTPUT"
+        fi
+        if echo "$CHANGED_FILES" | grep -qE '^(src/cartservice/|\.github/workflows/ci-pr\.yaml$)'; then
+          echo "run_csharp_tests=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "run_csharp_tests=false" >> "$GITHUB_OUTPUT"
+        fi
+    - name: Checkout Repository
+      if: steps.changes.outputs.run_go_tests == 'true' || steps.changes.outputs.run_csharp_tests == 'true'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
-        dotnet-version: '10.0'
-    - uses: actions/setup-go@v7
+        persist-credentials: false
+    - name: Set up Go
+      if: steps.changes.outputs.run_go_tests == 'true'
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
       with:
         go-version: '1.27'
+        cache: true
+        cache-dependency-path: |
+          src/shippingservice/go.sum
+          src/productcatalogservice/go.sum
+          src/frontend/go.sum
     - name: Go Unit Tests
+      if: steps.changes.outputs.run_go_tests == 'true'
       timeout-minutes: 10
       run: |
         for GO_PACKAGE in "shippingservice" "productcatalogservice" "frontend/validator"; do
           echo "Testing $GO_PACKAGE..."
-          pushd src/$GO_PACKAGE
+          pushd "src/$GO_PACKAGE"
           go test
           popd
         done
+    - name: Set up .NET
+      if: steps.changes.outputs.run_csharp_tests == 'true'
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+      env:
+        DOTNET_INSTALL_DIR: "./.dotnet"
+      with:
+        dotnet-version: '10.0'
+    - name: Cache NuGet Packages
+      if: steps.changes.outputs.run_csharp_tests == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('src/cartservice/**/*.csproj') }}
+        restore-keys: |
+          nuget-${{ runner.os }}-
     - name: C# Unit Tests
+      if: steps.changes.outputs.run_csharp_tests == 'true'
       timeout-minutes: 10
       run: |
         dotnet test src/cartservice/
     - name: Save PR Number
+      env:
+        PR_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         mkdir -p .pr
-        echo "${{ github.event.pull_request.number }}" > .pr/PR_NUMBER
+        echo "$PR_NUMBER" > .pr/PR_NUMBER
     - name: Upload PR Number Artifact
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: pr_number
         path: .pr/PR_NUMBER
