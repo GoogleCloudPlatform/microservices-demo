@@ -1,5 +1,5 @@
-google-api-core==2.28.1
-grpcio-health-checking==1.76.0
+google-api-core==2.46.2
+grpcio-health-checking==1.86.1
 python-json-logger==4.0.0
 requests==2.34.2
 rsa==4.9.1
