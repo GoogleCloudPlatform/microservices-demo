@@ -66,7 +66,7 @@ def initStackdriverProfiling():
   #       logger.warning("Could not initialize Stackdriver Profiler after retrying, giving up")
   return
 
-class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer, health_pb2_grpc.HealthServicer):
     def ListRecommendations(self, request, context):
         max_responses = 5
         # fetch list of products from product catalog stub
