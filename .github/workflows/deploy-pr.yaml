@@ -32,6 +32,7 @@ env:
   PR_CLUSTER: "prs-gke-cluster"
   REGION: "us-central1"
   SKAFFOLD_VERSION: "v2.26.0"
+  SKAFFOLD_SHA256: "29ddc9e660d7a244ed8e896391720c0c9ffb30c8a388df0714ff868f58597f8e"
 
 jobs:
   deployment-tests:
@@ -154,10 +155,12 @@ jobs:
       run: |
         mkdir -p ~/.local/bin
         curl -fsSL -o ~/.local/bin/skaffold "https://storage.googleapis.com/skaffold/releases/${SKAFFOLD_VERSION}/skaffold-linux-amd64"
-        chmod +x ~/.local/bin/skaffold
-    - name: Add Skaffold to PATH
+    - name: Verify Skaffold & Add to PATH
       if: steps.changes.outputs.run_e2e == 'true'
-      run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      run: |
+        echo "${SKAFFOLD_SHA256}  ${HOME}/.local/bin/skaffold" | sha256sum -c -
+        chmod +x "${HOME}/.local/bin/skaffold"
+        echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
     - name: Restore Skaffold Cache
       if: steps.changes.outputs.run_e2e == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
