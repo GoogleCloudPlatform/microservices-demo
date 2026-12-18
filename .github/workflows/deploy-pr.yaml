@@ -37,7 +37,8 @@ env:
 jobs:
   deployment-tests:
     runs-on: ubuntu-24.04
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
+    # Block fork PRs from running privileged GKE staging deploys with GCP Workload Identity.
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository }}
     environment: gke-staging
     permissions:
       contents: read
@@ -117,9 +118,7 @@ jobs:
       if: steps.changes.outputs.run_e2e == 'true'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
-        repository: ${{ github.event.workflow_run.head_repository.full_name }}
         ref: ${{ github.event.workflow_run.head_sha }}
-        allow-unsafe-pr-checkout: true
         persist-credentials: false
     - id: auth
       if: steps.changes.outputs.run_e2e == 'true'
