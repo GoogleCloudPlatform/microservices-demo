@@ -38,6 +38,7 @@ env:
   PR_CLUSTER: "prs-gke-cluster"
   REGION: "us-central1"
   SKAFFOLD_VERSION: "v2.26.0"
+  SKAFFOLD_SHA256: "29ddc9e660d7a244ed8e896391720c0c9ffb30c8a388df0714ff868f58597f8e"
 
 jobs:
   code-tests:
@@ -121,9 +122,11 @@ jobs:
       run: |
         mkdir -p ~/.local/bin
         curl -fsSL -o ~/.local/bin/skaffold "https://storage.googleapis.com/skaffold/releases/${SKAFFOLD_VERSION}/skaffold-linux-amd64"
-        chmod +x ~/.local/bin/skaffold
-    - name: Add Skaffold to PATH
-      run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    - name: Verify Skaffold & Add to PATH
+      run: |
+        echo "${SKAFFOLD_SHA256}  ${HOME}/.local/bin/skaffold" | sha256sum -c -
+        chmod +x "${HOME}/.local/bin/skaffold"
+        echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
     - name: Cache Skaffold Cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
@@ -138,7 +141,6 @@ jobs:
         PR_NUMBER=$(echo "$GITHUB_REF" | awk 'BEGIN { FS = "/" } ; { print $3 }')
         NAMESPACE="pr${PR_NUMBER}"
         echo "NAMESPACE=$NAMESPACE" >> "$GITHUB_ENV"
-        echo "PR_NUMBER=$PR_NUMBER" >> "$GITHUB_ENV"
 
         cat <<EOF | kubectl apply -f -
         apiVersion: v1
