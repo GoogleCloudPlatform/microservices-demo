@@ -35,6 +35,27 @@ env:
   SKAFFOLD_SHA256: "29ddc9e660d7a244ed8e896391720c0c9ffb30c8a388df0714ff868f58597f8e"
 
 jobs:
+  report-fork-status:
+    runs-on: ubuntu-24.04
+    # Unprivileged status reporter so fork PRs do not deadlock on the required
+    # "Deploy Staging / GKE" check when deployment-tests is skipped for security.
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name != github.repository }}
+    permissions:
+      statuses: write
+    steps:
+    - name: Report Status (Skipped for Fork PR)
+      timeout-minutes: 5
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        RUN_ID: ${{ github.run_id }}
+      run: |
+        gh api "/repos/${REPO}/statuses/${HEAD_SHA}" \
+          -f state="success" \
+          -f target_url="https://github.com/${REPO}/actions/runs/${RUN_ID}" \
+          -f description="Skipped: fork PR (GKE staging runs on in-repo branches only)" \
+          -f context="Deploy Staging / GKE"
   deployment-tests:
     runs-on: ubuntu-24.04
     # Block fork PRs from running privileged GKE staging deploys with GCP Workload Identity.
