@@ -49,7 +49,7 @@ jobs:
         fi
         echo "Changed files:"
         echo "$CHANGED_FILES"
-        if echo "$CHANGED_FILES" | grep -qE '^(src/(shippingservice|productcatalogservice|frontend)/|\.github/workflows/ci-pr\.yaml$)'; then
+        if echo "$CHANGED_FILES" | grep -qE '^(src/(checkoutservice|shippingservice|productcatalogservice|frontend)/|\.github/workflows/ci-pr\.yaml$)'; then
           echo "run_go_tests=true" >> "$GITHUB_OUTPUT"
         else
           echo "run_go_tests=false" >> "$GITHUB_OUTPUT"
@@ -71,6 +71,7 @@ jobs:
         go-version: '1.27'
         cache: true
         cache-dependency-path: |
+          src/checkoutservice/go.sum
           src/shippingservice/go.sum
           src/productcatalogservice/go.sum
           src/frontend/go.sum
@@ -78,10 +79,10 @@ jobs:
       if: steps.changes.outputs.run_go_tests == 'true'
       timeout-minutes: 10
       run: |
-        for GO_PACKAGE in "shippingservice" "productcatalogservice" "frontend/validator"; do
+        for GO_PACKAGE in "checkoutservice" "shippingservice" "productcatalogservice" "frontend"; do
           echo "Testing $GO_PACKAGE..."
           pushd "src/$GO_PACKAGE"
-          go test
+          go test ./...
           popd
         done
     - name: Set up .NET
