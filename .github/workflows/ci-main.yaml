@@ -66,16 +66,17 @@ jobs:
         go-version: '1.27'
         cache: true
         cache-dependency-path: |
+          src/checkoutservice/go.sum
           src/shippingservice/go.sum
           src/productcatalogservice/go.sum
           src/frontend/go.sum
     - name: Go Unit Tests
       timeout-minutes: 10
       run: |
-        for GO_PACKAGE in "shippingservice" "productcatalogservice" "frontend/validator"; do
+        for GO_PACKAGE in "checkoutservice" "shippingservice" "productcatalogservice" "frontend"; do
           echo "Testing $GO_PACKAGE..."
           pushd "src/$GO_PACKAGE"
-          go test
+          go test ./...
           popd
         done
     - name: C# Unit Tests
