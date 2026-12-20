@@ -199,6 +199,6 @@ namespace cartservice.tests
 
             Assert.Equal("redis-cart:6379", options.Configuration);
             Assert.Null(options.ConfigurationOptions);
-        }                
+        }
     }
 }

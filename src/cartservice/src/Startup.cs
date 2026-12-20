@@ -24,7 +24,7 @@ using Microsoft.Extensions.Hosting;
 using cartservice.cartstore;
 using cartservice.services;
 using Microsoft.Extensions.Caching.StackExchangeRedis;
-using StackExchange.Redis;  
+using StackExchange.Redis;
 
 namespace cartservice
 {
