@@ -22,7 +22,6 @@ components:
 # - components/memorystore
 # - components/network-policies
 # - components/non-public-frontend
-# - components/service-accounts
 # - components/alloydb
 # - components/single-shared-session
 # - components/spanner
