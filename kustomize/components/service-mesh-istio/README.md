@@ -157,7 +157,7 @@ Cloud Service Mesh (CSM) provides a service mesh experience that includes a full
 
 # Deploy Online Boutique with the Istio component
 
-Once the service mesh and namespace injection are configured, you can then deploy the Istio manifests using Kustomize. You should also include the [service-accounts component](../service-accounts) if you plan on using AuthorizationPolicies.
+Once the service mesh and namespace injection are configured, you can then deploy the Istio manifests using Kustomize. The base manifests already create a dedicated Kubernetes service account for each Online Boutique service, which you can reference if you plan on using AuthorizationPolicies.
 
 1. Enable the service-mesh-istio component.
 
