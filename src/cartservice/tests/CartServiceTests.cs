@@ -20,6 +20,11 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Hosting;
 using Xunit;
+using System.Collections.Generic;
+using Microsoft.Extensions.Caching.StackExchangeRedis;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using static Hipstershop.CartService;
 
 namespace cartservice.tests
@@ -156,5 +161,44 @@ namespace cartservice.tests
             cart = await client.GetCartAsync(getCartRequest);
             Assert.Empty(cart.Items);
         }
+        [Fact]
+        public void ConfigureServices_RedisPasswordSet_PasswordAppliedToRedisCacheOptions()
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string>
+                {
+                    ["REDIS_ADDR"] = "redis-cart:6379",
+                    ["REDIS_PASSWORD"] = "s3cret"
+                })
+                .Build();
+
+            var services = new ServiceCollection();
+            new Startup(config).ConfigureServices(services);
+
+            using var provider = services.BuildServiceProvider();
+            var options = provider.GetRequiredService<IOptions<RedisCacheOptions>>().Value;
+
+            Assert.NotNull(options.ConfigurationOptions);
+            Assert.Equal("s3cret", options.ConfigurationOptions.Password);
+        }
+        [Fact]
+        public void ConfigureServices_NoRedisPassword_PlainAddressUsed()
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string>
+                {
+                    ["REDIS_ADDR"] = "redis-cart:6379"
+                })
+                .Build();
+
+            var services = new ServiceCollection();
+            new Startup(config).ConfigureServices(services);
+
+            using var provider = services.BuildServiceProvider();
+            var options = provider.GetRequiredService<IOptions<RedisCacheOptions>>().Value;
+
+            Assert.Equal("redis-cart:6379", options.Configuration);
+            Assert.Null(options.ConfigurationOptions);
+        }                
     }
 }
