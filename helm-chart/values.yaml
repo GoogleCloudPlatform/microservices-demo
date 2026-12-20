@@ -201,7 +201,8 @@ cartDatabase:
   # Specifies the type of the cartservice's database, could be either redis or spanner.
   type: redis
   connectionString: "redis-cart:6379"
-  #added the authentication user still have the flexibillity
+  # Optional Redis authentication. When enabled, the cartservice (and the in-cluster
+  # Redis, if created) read the password from an existing Kubernetes Secret.
   auth:
     enabled: false
     existingSecret: ""
