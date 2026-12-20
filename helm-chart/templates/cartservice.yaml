@@ -270,10 +270,10 @@ spec:
         - name: REDIS_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: {{ .Values.cartDatabase.auth.existingSecret}}
-              key: {{ .Values.cartDatabase.auth.secretPasswordKey}}
+              name: {{ required "cartDatabase.auth.existingSecret is required when cartDatabase.auth.enabled is true" .Values.cartDatabase.auth.existingSecret | quote }}
+              key: {{ .Values.cartDatabase.auth.secretPasswordKey | quote }}
         args: ["--requirepass", "$(REDIS_PASSWORD)"]
-        {{- end}}
+        {{- end }}
         readinessProbe:
           periodSeconds: 5
           tcpSocket:
