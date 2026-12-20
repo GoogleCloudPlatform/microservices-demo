@@ -51,13 +51,16 @@ namespace cartservice
             {
                 services.AddStackExchangeRedisCache(options =>
                 {
-                    options.Configuration = redisAddress;
 
                     if (!string.IsNullOrEmpty(redisPassword))
                     {
                         var redisConfig = ConfigurationOptions.Parse(redisAddress);
                         redisConfig.Password = redisPassword;
                         options.ConfigurationOptions = redisConfig;
+                    }
+                    else
+                    {
+                        options.Configuration = redisAddress;
                     }
                 });
                 services.AddSingleton<ICartStore, RedisCartStore>();
