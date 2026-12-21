@@ -36,7 +36,7 @@ env:
 
 jobs:
   deployment-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # Block fork PRs from running privileged GKE staging deploys with GCP Workload Identity.
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository }}
     environment: gke-staging
