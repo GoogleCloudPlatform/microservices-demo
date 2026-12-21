@@ -1,6 +1,6 @@
 plugins {
     id 'com.google.protobuf' version '0.10.1'
-    id 'com.github.sherter.google-java-format' version '0.9'
+    id 'com.diffplug.spotless' version '8.12.0'
     id 'idea'
     id 'application'
 }
@@ -26,7 +26,7 @@ tasks.withType(JavaCompile) {
 
 ext {
     speed = project.hasProperty('speed') ? project.getProperty('speed') : false
-    offlineCompile = new File("$buildDir/output/lib")
+    offlineCompile = layout.buildDirectory.dir('output/lib').get().asFile
 }
 
 dependencies {
@@ -66,8 +66,11 @@ protobuf {
     }
 }
 
-googleJavaFormat {
-    toolVersion '1.37.0'
+spotless {
+    java {
+        target 'src/**/*.java'
+        googleJavaFormat('2.0.0')
+    }
 }
 
 // Inform IDEs like IntelliJ IDEA, Eclipse or NetBeans about the generated code.
@@ -88,14 +91,12 @@ startScripts.enabled = false
 task downloadRepos(type: Copy) {
     from configurations.compileClasspath
     into offlineCompile
-    from configurations.compileClasspath
-    into offlineCompile
 }
 
 task adService(type: CreateStartScripts) {
     mainClass.set('hipstershop.AdService')
     applicationName = 'AdService'
-    outputDir = new File(project.buildDir, 'tmp')
+    outputDir = layout.buildDirectory.dir('tmp').get().asFile
     classpath = startScripts.classpath
     // @TODO: https://github.com/GoogleCloudPlatform/microservices-demo/issues/2517
     // defaultJvmOpts =
@@ -105,15 +106,19 @@ task adService(type: CreateStartScripts) {
 task adServiceClient(type: CreateStartScripts) {
     mainClass.set('hipstershop.AdServiceClient')
     applicationName = 'AdServiceClient'
-    outputDir = new File(project.buildDir, 'tmp')
+    outputDir = layout.buildDirectory.dir('tmp').get().asFile
     classpath = startScripts.classpath
     // @TODO: https://github.com/GoogleCloudPlatform/microservices-demo/issues/2517
     // defaultJvmOpts =
     //          ["-agentpath:/opt/cprof/profiler_java_agent.so=-cprof_service=adserviceclient,-cprof_service_version=1.0.0"]
 }
 
-applicationDistribution.into('bin') {
-    from(adService)
-    from(adServiceClient)
-    fileMode = 0755
+application {
+    applicationDistribution.into('bin') {
+        from(adService)
+        from(adServiceClient)
+        filePermissions {
+            unix('0755')
+        }
+    }
 }

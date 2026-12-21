@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   code-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: read
@@ -90,7 +90,7 @@ jobs:
       env:
         DOTNET_INSTALL_DIR: "./.dotnet"
       with:
-        dotnet-version: '10.0'
+        dotnet-version: '11.0'
     - name: Cache NuGet Packages
       if: steps.changes.outputs.run_csharp_tests == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6

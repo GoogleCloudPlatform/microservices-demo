@@ -42,7 +42,7 @@ env:
 
 jobs:
   code-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -53,7 +53,7 @@ jobs:
       env:
         DOTNET_INSTALL_DIR: "./.dotnet"
       with:
-        dotnet-version: '10.0'
+        dotnet-version: '11.0'
     - name: Cache NuGet Packages
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
@@ -83,7 +83,7 @@ jobs:
       run: |
         dotnet test src/cartservice/
   deployment-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: code-tests
     permissions:
       contents: read
