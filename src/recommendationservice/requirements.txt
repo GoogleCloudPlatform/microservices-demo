@@ -65,7 +65,7 @@ packaging==26.4
     # via opentelemetry-instrumentation
 proto-plus==1.29.0
     # via google-api-core
-protobuf==7.37.0
+protobuf==7.37.1
     # via
     #   google-api-core
     #   googleapis-common-protos
