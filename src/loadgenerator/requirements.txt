@@ -32,7 +32,7 @@ gevent==26.9.0
     # via
     #   geventhttpclient
     #   locust
-geventhttpclient==2.6.2
+geventhttpclient==2.6.3
     # via locust
 greenlet==3.5.6
     # via gevent
@@ -77,7 +77,7 @@ requests==2.34.2
     # via
     #   locust
     #   python-socketio
-simple-websocket==1.1.0
+simple-websocket==1.2.1
     # via python-engineio
 tzdata==2026.6
     # via faker

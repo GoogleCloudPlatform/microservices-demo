@@ -133,7 +133,7 @@ jsonpointer==3.12
     #   langchain-core
 langchain==1.6.0
     # via -r requirements.in
-langchain-core==1.9.5
+langchain-core==1.9.6
     # via
     #   langchain
     #   langchain-google-genai
@@ -152,17 +152,17 @@ langchain-protocol==0.0.22
     # via
     #   langchain-core
     #   langgraph-sdk
-langgraph==1.3.4
+langgraph==1.3.5
     # via langchain
 langgraph-checkpoint==4.4.1
     # via
     #   langgraph
     #   langgraph-prebuilt
-langgraph-prebuilt==1.1.3
+langgraph-prebuilt==1.2.0
     # via langgraph
 langgraph-sdk==0.4.17
     # via langgraph
-langsmith==0.18.0
+langsmith==0.18.1
     # via langchain-core
 markupsafe==3.0.4
     # via

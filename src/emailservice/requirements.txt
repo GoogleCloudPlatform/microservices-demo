@@ -84,7 +84,7 @@ proto-plus==1.29.0
     # via
     #   google-api-core
     #   google-cloud-trace
-protobuf==7.37.0
+protobuf==7.37.1
     # via
     #   google-api-core
     #   google-cloud-trace
