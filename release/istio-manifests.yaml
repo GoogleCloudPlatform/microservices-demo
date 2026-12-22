@@ -18,7 +18,7 @@
 
 # [START servicemesh_release_istio_manifests_microservices_demo]
 ---
-apiVersion: networking.istio.io/v1alpha3
+apiVersion: networking.istio.io/v1
 kind: ServiceEntry
 metadata:
   name: allow-egress-googleapis
@@ -34,7 +34,7 @@ spec:
     protocol: HTTPS
     name: https
 ---
-apiVersion: networking.istio.io/v1alpha3
+apiVersion: networking.istio.io/v1
 kind: ServiceEntry
 metadata:
   name: allow-egress-google-metadata
@@ -80,7 +80,7 @@ spec:
     - name: frontend
       port: 80
 ---
-apiVersion: networking.istio.io/v1alpha3
+apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:
   name: frontend
