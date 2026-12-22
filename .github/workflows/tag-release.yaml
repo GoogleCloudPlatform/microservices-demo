@@ -34,7 +34,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Create and push release tag if appVersion bumped
+      - name: Create and push release and major tags if appVersion bumped
         run: |
           set -euo pipefail
           version=$(git diff HEAD~1 HEAD -- helm-chart/Chart.yaml \
@@ -46,12 +46,30 @@ jobs:
             exit 0
           fi
 
-          if git ls-remote --exit-code --tags origin "refs/tags/${version}" >/dev/null 2>&1; then
-            echo "Tag ${version} already exists; skipping."
-            exit 0
-          fi
-
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "${version}" -m "Release ${version}"
-          git push origin "refs/tags/${version}"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${version}" >/dev/null 2>&1; then
+            echo "Tag ${version} already exists; skipping."
+          else
+            git tag -a "${version}" -m "Release ${version}"
+            git push origin "refs/tags/${version}"
+            echo "Created and pushed tag ${version}."
+          fi
+
+          # Update the floating major tag (e.g., v0) when this release is the latest in its major series.
+          major_tag="${version%%.*}"
+          latest_in_major=$(git ls-remote --tags origin "refs/tags/${major_tag}.*" \
+            | awk '{print $2}' \
+            | sed 's|refs/tags/||; s|\^{}$||' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -Vu \
+            | tail -n 1)
+
+          if [[ "${latest_in_major}" == "${version}" ]]; then
+            git tag -fa "${major_tag}" -m "Updating ${major_tag} to its most recent release: ${version}"
+            git push --force origin "refs/tags/${major_tag}"
+            echo "Updated major tag ${major_tag} -> ${version}."
+          else
+            echo "Skipping ${major_tag} update because ${latest_in_major} is newer than ${version}."
+          fi

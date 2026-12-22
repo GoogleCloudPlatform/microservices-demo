@@ -52,4 +52,4 @@ This workflow is manually triggered via `workflow_dispatch` to cut a new release
 
 ### Tag Release on Merge - [tag-release.yaml](tag-release.yaml)
 
-This workflow runs on pushes to `main` that modify `helm-chart/Chart.yaml`. When `appVersion` is updated to a new `vX.Y.Z` release version, it automatically creates and pushes the annotated `vX.Y.Z` git tag on `main`.
+This workflow runs on pushes to `main` that modify `helm-chart/Chart.yaml`. When `appVersion` is updated to a new `vX.Y.Z` release version, it automatically creates and pushes the annotated `vX.Y.Z` git tag on `main` and advances the floating major tag (for example, `v0`) if `vX.Y.Z` is the latest release in that major series.

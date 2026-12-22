@@ -81,7 +81,7 @@ Opening the pull request triggers all CI checks (unit tests, GKE staging deploym
 
 ## Publish release notes
 
-Once the pull request is merged, the **Tag Release on Merge** workflow (`.github/workflows/tag-release.yaml`) automatically tags the merged commit on `main` with `vX.Y.Z` (triggered by the `appVersion` bump in `helm-chart/Chart.yaml`).
+Once the pull request is merged, the **Tag Release on Merge** workflow (`.github/workflows/tag-release.yaml`) automatically tags the merged commit on `main` with `vX.Y.Z` and advances the floating major tag (for example, `v0`) when `vX.Y.Z` is the latest release in that major series.
 
 1. Open the [tags page](https://github.com/GoogleCloudPlatform/microservices-demo/tags), click the `...` menu on `vX.Y.Z`, and select **Create release** (or create the release directly from the GitHub Releases UI once the tag appears).
 2. Add release notes summarizing changes since the previous release (features, fixes, security/dependency updates). See previous [releases](https://github.com/GoogleCloudPlatform/microservices-demo/releases) for style examples.
@@ -90,43 +90,78 @@ Once the pull request is merged, the **Tag Release on Merge** workflow (`.github
 
 ## Deploy to the production environment
 
-Once the release is merged and published, update the live production demo environment:
+Once the release is merged and published, update the live production demo environment.
 
-1. Connect to the [online-boutique-release GKE cluster](https://pantheon.corp.google.com/kubernetes/clusters/details/us-central1-c/online-boutique-release/details?project=online-boutique-ci):
+**Prerequisites:** Ensure `gcloud`, `kubectl`, and `gke-gcloud-auth-plugin` are installed locally (for example, via `gcloud components install kubectl gke-gcloud-auth-plugin` or your OS package manager).
+
+1. Make sure your local `main` branch is synced to the merged release commit:
+
+   ```sh
+   git checkout main
+   git pull --ff-only origin main
+   ```
+
+2. Connect to the [online-boutique-release GKE cluster](https://pantheon.corp.google.com/kubernetes/clusters/details/us-central1-c/online-boutique-release/details?project=online-boutique-ci):
 
    ```sh
    gcloud container clusters get-credentials online-boutique-release \
      --zone us-central1-c --project online-boutique-ci
    ```
 
-2. Apply `release/kubernetes-manifests.yaml` from the tagged commit on `main`:
+3. Apply `release/kubernetes-manifests.yaml` from the tagged commit on `main`:
 
    ```sh
    kubectl apply -f ./release/kubernetes-manifests.yaml
    ```
 
-3. Remove objects not used in the production Ingress setup (see [.github/release-cluster/README.md](../../.github/release-cluster/README.md) for the full production cluster configuration):
+4. Re-apply the production `frontend` Service overlay to restore the Cloud Armor `BackendConfig` and NEG annotations (applying `release/kubernetes-manifests.yaml` overwrites `service/frontend` with empty annotations):
 
    ```sh
-   kubectl delete service frontend-external
-   kubectl delete deployment loadgenerator
+   kubectl apply -f ./.github/release-cluster/frontend-service.yaml
    ```
 
-4. Verify that [cymbal-shops.retail.cymbal.dev](https://cymbal-shops.retail.cymbal.dev) loads and functions properly.
+   See [.github/release-cluster/README.md](../../.github/release-cluster/README.md) for the full production Ingress, ManagedCertificate, and Cloud Armor configuration.
 
-## Update major tags
+5. Remove objects not used in the production Ingress setup:
 
-Update the relevant major tag (for example, `v0` or `v1`) to point at the newly merged commit on `main`:
+   ```sh
+   kubectl delete service frontend-external --ignore-not-found
+   kubectl delete deployment loadgenerator --ignore-not-found
+   ```
+
+6. Wait for all deployments to roll out cleanly:
+
+   ```sh
+   kubectl rollout status \
+     deployment/adservice \
+     deployment/cartservice \
+     deployment/checkoutservice \
+     deployment/currencyservice \
+     deployment/emailservice \
+     deployment/frontend \
+     deployment/paymentservice \
+     deployment/productcatalogservice \
+     deployment/recommendationservice \
+     deployment/redis-cart \
+     deployment/shippingservice \
+     --timeout=300s
+   ```
+
+7. Verify that [cymbal-shops.retail.cymbal.dev](https://cymbal-shops.retail.cymbal.dev) loads and functions properly.
+
+   > **Note:** After the `frontend` pod rolls over, GCE Ingress NEG health checks can take ~30–60 seconds to mark the new endpoint `HEALTHY` (brief `502` responses during that window are expected). You can check backend status with `kubectl describe ingress frontend-ingress`.
+
+## Update major tags (fallback)
+
+The **Tag Release on Merge** workflow automatically updates the floating major tag (for example, `v0`) when the release PR merges to `main`. If you ever need to update it manually:
 
 ```sh
 export TAG=vX.Y.Z
 export MAJOR_TAG=v0 # Update as needed (v0/v1/v2/...)
 git checkout main
 git pull --ff-only origin main
-git push --delete origin "${MAJOR_TAG}" # Delete the remote tag (if it exists)
-git tag --delete "${MAJOR_TAG}"         # Delete the local tag (if it exists)
-git tag -a "${MAJOR_TAG}" -m "Updating ${MAJOR_TAG} to its most recent release: ${TAG}"
-git push origin "${MAJOR_TAG}"
+git tag -fa "${MAJOR_TAG}" -m "Updating ${MAJOR_TAG} to its most recent release: ${TAG}"
+git push --force origin "refs/tags/${MAJOR_TAG}"
 ```
 
 ## Announce the new release internally

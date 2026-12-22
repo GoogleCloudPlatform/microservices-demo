@@ -120,7 +120,6 @@ jobs:
             - [ ] Merge PR (keep the `release/${{ inputs.version }}` branch)
             - [ ] Publish release notes on GitHub Releases
             - [ ] Deploy production environment (https://cymbal-shops.retail.cymbal.dev)
-            - [ ] Update major tag (e.g., `v0`)
             - [ ] Announce the release
         run: |
           if [[ -n "${RELEASE_PAT:-}" ]]; then
