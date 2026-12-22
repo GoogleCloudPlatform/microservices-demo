@@ -17,7 +17,8 @@
 # This script creates a new release by:
 # - 1. building/pushing images
 # - 2. injecting tags into YAML manifests
-# - 3. creating and pushing a release branch (tag is created on main after PR merge).
+# - 3. packaging and pushing the Helm chart
+# - 4. creating and pushing a release branch (tag is created on main after PR merge).
 
 set -euo pipefail
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
@@ -31,19 +32,29 @@ TAG="${TAG:?TAG env variable must be specified}"
 REPO_PREFIX="${REPO_PREFIX:?REPO_PREFIX env variable must be specified e.g. us-central1-docker.pkg.dev\/online-boutique-ci\/microservices-demo}"
 PROJECT_ID="${PROJECT_ID:?PROJECT_ID env variable must be specified e.g. online-boutique-ci}"
 
-if [[ "$TAG" != v* ]]; then
-    fail "\$TAG must start with 'v', e.g. v0.1.0 (got: $TAG)"
+if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    fail "\$TAG must match format vX.Y.Z, e.g. v0.10.8 (got: ${TAG})"
 fi
 
 # ensure there are no uncommitted changes
 if [[ $(git status -s | wc -l) -gt 0 ]]; then
-    echo "error: can't have uncommitted changes"
-    exit 1
+    fail "error: can't have uncommitted changes"
+fi
+
+# fail fast before building or pushing artifacts if tag or release branch already exists
+if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+    fail "error: tag ${TAG} already exists on origin"
+fi
+if git ls-remote --exit-code --heads origin "refs/heads/release/${TAG}" >/dev/null 2>&1; then
+    fail "error: branch release/${TAG} already exists on origin"
+fi
+if git show-ref --verify --quiet "refs/heads/release/${TAG}"; then
+    fail "error: local branch release/${TAG} already exists"
 fi
 
 # make sure local source is up to date
 git checkout main
-git pull
+git pull --ff-only
 
 # build and push images
 "${SCRIPT_DIR}"/make-docker-images.sh
@@ -51,7 +62,7 @@ git pull
 # update yaml
 "${SCRIPT_DIR}"/make-release-artifacts.sh
 
-# build and push images
+# package and push helm chart
 "${SCRIPT_DIR}"/make-helm-chart.sh
 
 # create git release branch and push upstream (tag is created on main after the PR merges)

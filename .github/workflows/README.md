@@ -42,10 +42,14 @@ This workflow runs on an hourly schedule (and can be triggered manually via `wor
 
 ### Manual Release Builder - [make-release.yaml](make-release.yaml)
 
-This workflow is manually triggered via the `workflow_dispatch` event to automate the release process. When run, it:
-1. Validates the release version format.
-2. Automates the build and push of container images to Google Cloud Build.
-3. Automatically regenerates Kubernetes manifests and Kustomize bases.
-4. Packages and pushes the Helm chart.
-5. Branches and tags the repository.
-6. Opens a new Pull Request targeting `main` with the release checklist.
+This workflow is manually triggered via `workflow_dispatch` to cut a new release. When run, it:
+1. Validates the release version format (`vX.Y.Z`) and verifies that the tag and `release/vX.Y.Z` branch do not already exist.
+2. Builds and pushes container images for all services in parallel on Google Cloud Build.
+3. Regenerates deterministic Kubernetes/Istio release manifests and Kustomize bases.
+4. Packages and pushes the Helm chart to Artifact Registry.
+5. Pushes the `release/vX.Y.Z` branch attributed to the triggering maintainer.
+6. Opens the release pull request automatically if `RELEASE_PAT` is configured, or prints a pre-filled PR link and `gh pr create` command in the job summary so the maintainer opens the PR directly (passing `cla/google` and triggering all `pull_request` CI workflows).
+
+### Tag Release on Merge - [tag-release.yaml](tag-release.yaml)
+
+This workflow runs on pushes to `main` that modify `helm-chart/Chart.yaml`. When `appVersion` is updated to a new `vX.Y.Z` release version, it automatically creates and pushes the annotated `vX.Y.Z` git tag on `main`.

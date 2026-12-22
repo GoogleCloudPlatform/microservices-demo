@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'The release version (e.g., v0.3.5)'
+        description: 'The release version (e.g., v0.10.8)'
         required: true
         type: string
       repo_prefix:
@@ -32,14 +32,15 @@ on:
         default: 'online-boutique-ci'
         type: string
 
-permissions:
-  contents: write
-  pull-requests: write
-  id-token: write # required for Google Workload Identity Federation OIDC
+permissions: {}
 
 jobs:
   build-and-release:
     runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write # required for Google Workload Identity Federation OIDC
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -48,7 +49,7 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
 
-      - name: Validate Version Format
+      - name: Validate Version Format and Refs
         env:
           NEW_VERSION: ${{ inputs.version }}
         run: |
@@ -56,10 +57,20 @@ jobs:
             echo "Error: Version must match format vX.Y.Z (e.g., v1.2.3)"
             exit 1
           fi
+          if git ls-remote --exit-code --tags origin "refs/tags/${NEW_VERSION}" >/dev/null 2>&1; then
+            echo "Error: Tag ${NEW_VERSION} already exists on origin."
+            exit 1
+          fi
+          if git ls-remote --exit-code --heads origin "refs/heads/release/${NEW_VERSION}" >/dev/null 2>&1; then
+            echo "Error: Branch release/${NEW_VERSION} already exists on origin. Delete it before re-running."
+            exit 1
+          fi
 
       - name: Symlink gsed to sed
         run: |
-          sudo ln -s $(which sed) /usr/local/bin/gsed
+          if ! command -v gsed >/dev/null 2>&1; then
+            sudo ln -s "$(command -v sed)" /usr/local/bin/gsed
+          fi
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -96,22 +107,67 @@ jobs:
 
           bash ./docs/releasing/make-release.sh
 
-      - name: Create Pull Request
+      - name: Create Pull Request or Print Next Steps
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
           NEW_VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
           PR_BODY: |
             This PR releases Online Boutique `${{ inputs.version }}`.
 
             ## Tasks
-            - [ ] Checks are all passing
+            - [ ] All CI checks are passing
+            - [ ] Merge PR (keep the `release/${{ inputs.version }}` branch)
+            - [ ] Publish release notes on GitHub Releases
             - [ ] Deploy production environment (https://cymbal-shops.retail.cymbal.dev)
-            - [ ] Merge PR
-            - [ ] Publish release notes
+            - [ ] Update major tag (e.g., `v0`)
             - [ ] Announce the release
         run: |
-          gh pr create \
-            --title "release/${NEW_VERSION}" \
-            --body "$PR_BODY" \
-            --head "release/${NEW_VERSION}" \
-            --base "main"
+          if [[ -n "${RELEASE_PAT:-}" ]]; then
+            PR_URL=$(GH_TOKEN="${RELEASE_PAT}" gh pr create \
+              --title "release/${NEW_VERSION}" \
+              --body "${PR_BODY}" \
+              --head "release/${NEW_VERSION}" \
+              --base "main")
+            echo "Created Pull Request: ${PR_URL}"
+            {
+              echo "### Release branch and PR created"
+              echo ""
+              echo "- Branch: \`release/${NEW_VERSION}\`"
+              echo "- Pull Request: ${PR_URL}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+          else
+            # Opening a PR with the default GITHUB_TOKEN attributes the PR opener to
+            # github-actions[bot] (failing cla/google) and suppresses pull_request CI triggers.
+            # Print a pre-filled PR link and gh CLI command so the maintainer opens the PR directly.
+            COMPARE_URL=$(python3 -c '
+          import os, urllib.parse
+          repo = os.environ["REPO"]
+          version = os.environ["NEW_VERSION"]
+          params = urllib.parse.urlencode({
+              "expand": "1",
+              "title": f"release/{version}",
+              "body": os.environ["PR_BODY"],
+          })
+          print(f"https://github.com/{repo}/compare/main...release/{version}?{params}")
+          ')
+            echo "Pushed branch release/${NEW_VERSION}."
+            echo "Open the release PR under your GitHub account so cla/google passes and PR CI triggers:"
+            echo "  ${COMPARE_URL}"
+            {
+              echo "### Next step: open the release Pull Request"
+              echo ""
+              echo "Branch \`release/${NEW_VERSION}\` has been pushed with updated manifests and Helm chart."
+              echo ""
+              echo "Because \`RELEASE_PAT\` is not configured, open the PR under your GitHub account so \`cla/google\` passes and all \`pull_request\` CI workflows run automatically:"
+              echo ""
+              echo "- **One-click PR link**: [Create \`release/${NEW_VERSION}\` PR](${COMPARE_URL})"
+              echo "- **Or via \`gh\` CLI**:"
+              echo ""
+              echo '```sh'
+              echo "gh pr create -R ${REPO} --base main --head release/${NEW_VERSION} --title \"release/${NEW_VERSION}\" --body-file - <<'EOF'"
+              printf '%s' "${PR_BODY}"
+              echo "EOF"
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+          fi
