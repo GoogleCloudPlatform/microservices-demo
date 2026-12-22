@@ -83,6 +83,13 @@ spec:
         - name: REDIS_ADDR
         {{- end }}
           value: {{ .Values.cartDatabase.connectionString | quote }}
+        {{- if and (eq .Values.cartDatabase.type "redis") .Values.cartDatabase.auth.enabled }}
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ required "cartDatabase.auth.existingSecret is required when cartDatabase.auth.enabled is true" .Values.cartDatabase.auth.existingSecret | quote }}
+              key: {{ .Values.cartDatabase.auth.secretPasswordKey | quote }}
+        {{- end }}
         resources:
           {{- toYaml .Values.cartService.resources | nindent 10 }}
         readinessProbe:
@@ -258,6 +265,15 @@ spec:
         {{- end }}
         ports:
         - containerPort: 6379
+        {{- if .Values.cartDatabase.auth.enabled }}
+        env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ required "cartDatabase.auth.existingSecret is required when cartDatabase.auth.enabled is true" .Values.cartDatabase.auth.existingSecret | quote }}
+              key: {{ .Values.cartDatabase.auth.secretPasswordKey | quote }}
+        args: ["--requirepass", "$(REDIS_PASSWORD)"]
+        {{- end }}
         readinessProbe:
           periodSeconds: 5
           tcpSocket:
