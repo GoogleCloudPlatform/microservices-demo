@@ -42,9 +42,10 @@ jobs:
       run: |
         CHANGED_FILES=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename' || true)
         if [[ -z "$CHANGED_FILES" ]]; then
-          echo "Unable to determine changed files; running all unit tests."
+          echo "Unable to determine changed files; running all checks."
           echo "run_go_tests=true" >> "$GITHUB_OUTPUT"
           echo "run_csharp_tests=true" >> "$GITHUB_OUTPUT"
+          echo "run_node_lint=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
         echo "Changed files:"
@@ -59,11 +60,34 @@ jobs:
         else
           echo "run_csharp_tests=false" >> "$GITHUB_OUTPUT"
         fi
+        if grep -qE '^(src/(currencyservice|paymentservice)/|\.github/workflows/ci-pr\.yaml$)' <<< "$CHANGED_FILES"; then
+          echo "run_node_lint=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "run_node_lint=false" >> "$GITHUB_OUTPUT"
+        fi
     - name: Checkout Repository
-      if: steps.changes.outputs.run_go_tests == 'true' || steps.changes.outputs.run_csharp_tests == 'true'
+      if: steps.changes.outputs.run_go_tests == 'true' || steps.changes.outputs.run_csharp_tests == 'true' || steps.changes.outputs.run_node_lint == 'true'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
         persist-credentials: false
+    - name: Set up Node.js
+      if: steps.changes.outputs.run_node_lint == 'true'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: |
+          src/currencyservice/package-lock.json
+          src/paymentservice/package-lock.json
+    - name: Lint Node.js Services
+      if: steps.changes.outputs.run_node_lint == 'true'
+      timeout-minutes: 10
+      run: |
+        for SERVICE in currencyservice paymentservice; do
+          echo "Linting $SERVICE..."
+          npm --prefix "src/$SERVICE" ci
+          npm --prefix "src/$SERVICE" run lint
+        done
     - name: Set up Go
       if: steps.changes.outputs.run_go_tests == 'true'
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7

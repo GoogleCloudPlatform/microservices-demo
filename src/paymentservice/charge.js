@@ -36,23 +36,21 @@ class CreditCardError extends Error {
 
 class InvalidCreditCard extends CreditCardError {
   constructor() {
-    super(`Credit card info is invalid`);
+    super('Credit card info is invalid');
   }
 }
 
 class UnacceptedCreditCard extends CreditCardError {
   constructor(cardType) {
     super(`Sorry, we cannot process ${cardType} ` +
-      `credit cards. Only VISA or MasterCard is accepted.`,
-    );
+      'credit cards. Only VISA or MasterCard is accepted.',);
   }
 }
 
 class ExpiredCreditCard extends CreditCardError {
   constructor(number, month, year) {
     super(`Your credit card (ending ${number.substr(-4)}) ` +
-      `expired on ${month}/${year}`,
-    );
+      `expired on ${month}/${year}`,);
   }
 }
 

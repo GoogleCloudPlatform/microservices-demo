@@ -12,23 +12,38 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+
+import js from '@eslint/js';
 import globals from 'globals';
-import google from 'eslint-config-google';
+import stylistic from '@stylistic/eslint-plugin';
 
 export default [
-  {
-    ignores: ['node_modules/**'],
-  },
-  google, // Include the google config here
+  js.configs.recommended,
   {
     files: ['**/*.js'],
     languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'commonjs',
       globals: globals.node,
-      ecmaVersion: 2021,
+    },
+    plugins: {
+      '@stylistic': stylistic,
     },
     rules: {
-      'require-jsdoc': 'off',
-      'valid-jsdoc': 'off',
+      '@stylistic/semi': ['error', 'always'],
+      '@stylistic/quotes': ['error', 'single', {avoidEscape: true}],
+      '@stylistic/no-trailing-spaces': 'error',
+      '@stylistic/comma-spacing': ['error', {
+        before: false,
+        after: true,
+      }],
+      '@stylistic/list-style': ['error', {
+  overrides: {
+    '{}': {
+      singleLine: {spacing: 'never'},
+    },
+  },
+}],
     },
   },
 ];

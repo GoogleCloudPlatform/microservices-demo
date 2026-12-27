@@ -23,8 +23,7 @@ const PROTO_PATH = path.join(__dirname, './proto/demo.proto');
 const PORT = 7000;
 
 const shopProto = grpc.load(PROTO_PATH).hipstershop;
-const client = new shopProto.CurrencyService(`localhost:${PORT}`,
-    grpc.credentials.createInsecure());
+const client = new shopProto.CurrencyService(`localhost:${PORT}`, grpc.credentials.createInsecure());
 
 const logger = pino({
   name: 'currencyservice-client',

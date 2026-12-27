@@ -26,13 +26,11 @@ class HipsterShopServer {
 
     this.packages = {
       hipsterShop: this.loadProto(path.join(protoRoot, 'demo.proto')),
-      health: this.loadProto(path.join(protoRoot,
-          'grpc/health/v1/health.proto'),
-      ),
+      health: this.loadProto(path.join(protoRoot, 'grpc/health/v1/health.proto'),),
     };
 
     this.server = new grpc.Server();
-    this.loadAllProtos(protoRoot);
+    this.loadAllProtos();
   }
 
   /**
@@ -86,7 +84,7 @@ class HipsterShopServer {
     return grpc.loadPackageDefinition(packageDefinition);
   }
 
-  loadAllProtos(protoRoot) {
+  loadAllProtos() {
     const hipsterShopPackage = this.packages.hipsterShop.hipstershop;
     const healthPackage = this.packages.health.grpc.health.v1;
 
