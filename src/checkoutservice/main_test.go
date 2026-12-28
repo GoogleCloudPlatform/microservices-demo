@@ -37,8 +37,8 @@ func (deadlineCheckingEmailService) SendOrderConfirmation(ctx context.Context, _
 	if !ok {
 		return nil, status.Error(codes.InvalidArgument, "email request context has no deadline")
 	}
-	if remaining := time.Until(deadline); remaining <= 0 || remaining > time.Second {
-		return nil, status.Errorf(codes.InvalidArgument, "email request timeout = %v, want at most %v", remaining, time.Second)
+	if remaining := time.Until(deadline); remaining <= 0 || remaining > emailRequestTimeout {
+		return nil, status.Errorf(codes.InvalidArgument, "email request timeout = %v, want at most %v", remaining, emailRequestTimeout)
 	}
 	return &pb.Empty{}, nil
 }
