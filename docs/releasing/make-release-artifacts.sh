@@ -43,29 +43,31 @@ EOF
 }
 
 # define gsed as a function on Linux for compatibility
-[ "$(uname -s)" == "Linux" ] && gsed() {
-    sed "$@"
-}
+if [[ "$(uname -s)" == "Linux" ]] && ! command -v gsed >/dev/null 2>&1; then
+    gsed() {
+        sed "$@"
+    }
+fi
 
 read_manifests_except_kustomization() {
     local dir
     dir="$1"
 
-    while IFS= read -d $'\0' -r file; do
+    while IFS= read -r file; do
         echo "---"
 
         # strip license headers (pattern "^# ")
         awk '
         /^[^# ]/ { found = 1 }
         found { print }' "${file}"
-    done < <(find "${dir}" -name '*.yaml' ! -name 'kustomization.yaml' -type f -print0)
+    done < <(find "${dir}" -name '*.yaml' ! -name 'kustomization.yaml' -type f | LC_ALL=C sort)
 }
 
 mk_kubernetes_manifests() {
     out_manifest="$(read_manifests_except_kustomization "${REPO_ROOT}/kubernetes-manifests")"
 
     # replace "image" repo, tag for each service
-    for dir in ./src/*/
+    for dir in "${REPO_ROOT}"/src/*/
     do
         svcname="$(basename "${dir}")"
         image="$REPO_PREFIX/$svcname:$TAG"
@@ -94,14 +96,14 @@ mk_istio_manifests() {
 }
 
 mk_kustomize_base() {
-  for file_to_copy in ./kubernetes-manifests/*.yaml
+  for file_to_copy in "${REPO_ROOT}"/kubernetes-manifests/*.yaml
   do
     # Don't copy kustomization.yaml.
-    if [[ $file_to_copy == "./kubernetes-manifests/kustomization.yaml" ]]; then
+    if [[ "$(basename "${file_to_copy}")" == "kustomization.yaml" ]]; then
       continue
     fi
 
-    cp ${file_to_copy} ./kustomize/base/
+    cp "${file_to_copy}" "${REPO_ROOT}/kustomize/base/"
 
     service_name="$(basename "${file_to_copy}" .yaml)"
     image="$REPO_PREFIX/$service_name:$TAG"
@@ -114,7 +116,7 @@ mk_kustomize_base() {
 
     pattern="^(\s*)image:\s.*${service_name}(.*)(\s*)"
     replace="\1image: ${image}\3"
-    gsed --in-place --regexp-extended "s|${pattern}|${replace}|g" ./kustomize/base/${service_name}.yaml
+    gsed --in-place --regexp-extended "s|${pattern}|${replace}|g" "${REPO_ROOT}/kustomize/base/${service_name}.yaml"
   done
 }
 

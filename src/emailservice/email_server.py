@@ -49,7 +49,7 @@ env = Environment(
 )
 template = env.get_template('confirmation.html')
 
-class BaseEmailService(demo_pb2_grpc.EmailServiceServicer):
+class BaseEmailService(demo_pb2_grpc.EmailServiceServicer, health_pb2_grpc.HealthServicer):
   def Check(self, request, context):
     return health_pb2.HealthCheckResponse(
       status=health_pb2.HealthCheckResponse.SERVING)

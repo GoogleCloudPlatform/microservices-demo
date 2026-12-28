@@ -22,15 +22,23 @@ REPO_ROOT=$SCRIPT_DIR/../..
 
 log() { echo "$1" >&2; }
 
-TAG="${TAG:?TAG env variable must be specified}"
-HELM_CHART_REPO="us-docker.pkg.dev/online-boutique-ci/charts"
+# define gsed as a function on Linux for compatibility
+if [[ "$(uname -s)" == "Linux" ]] && ! command -v gsed >/dev/null 2>&1; then
+    gsed() {
+        sed "$@"
+    }
+fi
 
-cd ${REPO_ROOT}/helm-chart
+TAG="${TAG:?TAG env variable must be specified}"
+HELM_CHART_REPO="${HELM_CHART_REPO:-us-docker.pkg.dev/${PROJECT_ID:-online-boutique-ci}/charts}"
+
+cd "${REPO_ROOT}/helm-chart"
+chart_pkg="onlineboutique-${TAG:1}.tgz"
+trap 'rm -f "${chart_pkg}"' EXIT
+
 gsed -i "s/^appVersion:.*/appVersion: \"${TAG}\"/" Chart.yaml
 gsed -i "s/^version:.*/version: ${TAG:1}/" Chart.yaml
 helm package .
-helm push onlineboutique-${TAG:1}.tgz oci://$HELM_CHART_REPO
-
-rm ./onlineboutique-${TAG:1}.tgz
+helm push "${chart_pkg}" "oci://${HELM_CHART_REPO}"
 
 log "Successfully built and pushed the Helm chart."

@@ -30,27 +30,29 @@ permissions:
   contents: read
 jobs:
   kubevious-manifests-ci:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Validate kubernetes-manifests
         id: kubernetes-manifests-validation
-        uses: kubevious/cli@v1.0.64
+        uses: kubevious/cli@880eca26397f94e9b6c7d848968f50a56baebafc # v1.0.64
         with:
           manifests: kubernetes-manifests
           skip_rules: container-latest-image
 
       - name: Validate helm-chart
         id: helm-chart-validation
-        uses: kubevious/cli@v1.0.64
+        uses: kubevious/cli@880eca26397f94e9b6c7d848968f50a56baebafc # v1.0.64
         with:
           manifests: helm-chart
 
       - name: Validate kustomize
         id: kustomize-validation
-        uses: kubevious/cli@v1.0.64
+        uses: kubevious/cli@880eca26397f94e9b6c7d848968f50a56baebafc # v1.0.64
         with:
           manifests: kustomize
           skip_rules: container-latest-image

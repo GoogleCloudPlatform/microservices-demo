@@ -1,4 +1,4 @@
-# Copyright 2025 Google LLC
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,19 +18,38 @@
 
 # [START servicemesh_release_istio_manifests_microservices_demo]
 ---
-apiVersion: networking.istio.io/v1alpha3
-kind: VirtualService
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
 metadata:
-  name: frontend
+  name: allow-egress-googleapis
 spec:
   hosts:
-  - "frontend.default.svc.cluster.local"
-  http:
-  - route:
-    - destination:
-        host: frontend
-        port:
-          number: 80
+  - "accounts.google.com" # Used to get token
+  - "*.googleapis.com"
+  ports:
+  - number: 80
+    protocol: HTTP
+    name: http
+  - number: 443
+    protocol: HTTPS
+    name: https
+---
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: allow-egress-google-metadata
+spec:
+  hosts:
+  - metadata.google.internal
+  addresses:
+  - 169.254.169.254 # GCE metadata server
+  ports:
+  - number: 80
+    name: http
+    protocol: HTTP
+  - number: 443
+    name: https
+    protocol: HTTPS
 ---
 apiVersion: gateway.networking.k8s.io/v1beta1
 kind: Gateway
@@ -61,36 +80,17 @@ spec:
     - name: frontend
       port: 80
 ---
-apiVersion: networking.istio.io/v1alpha3
-kind: ServiceEntry
+apiVersion: networking.istio.io/v1
+kind: VirtualService
 metadata:
-  name: allow-egress-googleapis
+  name: frontend
 spec:
   hosts:
-  - "accounts.google.com" # Used to get token
-  - "*.googleapis.com"
-  ports:
-  - number: 80
-    protocol: HTTP
-    name: http
-  - number: 443
-    protocol: HTTPS
-    name: https
----
-apiVersion: networking.istio.io/v1alpha3
-kind: ServiceEntry
-metadata:
-  name: allow-egress-google-metadata
-spec:
-  hosts:
-  - metadata.google.internal
-  addresses:
-  - 169.254.169.254 # GCE metadata server
-  ports:
-  - number: 80
-    name: http
-    protocol: HTTP
-  - number: 443
-    name: https
-    protocol: HTTPS
+  - "frontend.default.svc.cluster.local"
+  http:
+  - route:
+    - destination:
+        host: frontend
+        port:
+          number: 80
 # [END servicemesh_release_istio_manifests_microservices_demo]

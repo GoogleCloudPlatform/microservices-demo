@@ -71,7 +71,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: busybox:1.38.0@sha256:dc2d74b28e4cf8984fa52af1f39bc7c3d9c73760b41a74d629f5d11b1ab28616
+        image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
         command:
         - '/bin/sh'
         - '-c'
@@ -82,6 +82,8 @@ spec:
           mountPath: /template
         - name: collector-gateway-config
           mountPath: /conf
+        resources:
+          {{- toYaml .Values.opentelemetryCollector.initContainerResources | nindent 10 }}
       {{- end }}
       containers:
       # This gateway container will receive traces and metrics from each microservice
@@ -96,7 +98,7 @@ spec:
           readOnlyRootFilesystem: true
         args:
         - --config=/conf/collector-gateway-config.yaml
-        image: otel/opentelemetry-collector-contrib:0.159.0@sha256:1f2c54a30e713fac6b3ae77a1ec84010c2007e29ced8ec666214fc2f6739c1cc
+        image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
         volumeMounts:
         - name: collector-gateway-config
           mountPath: /conf
